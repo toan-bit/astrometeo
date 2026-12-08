@@ -1,0 +1,3212 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AstroMeteo" />
+  <meta name="description" content="Trạm dự báo thời tiết đa mô hình (ECMWF, ICON, GFS), chất lượng không khí, thiên văn thực chiến và hoạt động Offline." />
+  <link id="dynamicFavicon" rel="icon" type="image/svg+xml" href="" />
+  <link id="dynamicAppleIcon" rel="apple-touch-icon" href="" />
+  <link id="dynamicManifest" rel="manifest" href="" />
+  <title>AstroMeteo v3.0 — PWA Trạm Dự Báo Thời Tiết Đa Mô Hình & Thiên Văn Thực Chiến</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Be Vietnam Pro"', 'Inter', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace']
+          },
+          colors: {
+            space: {
+              950: '#04070f',
+              900: '#070b14',
+              800: '#0f172a',
+              700: '#1e293b'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Leaflet Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Chart.js & SunCalc -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/suncalc/1.9.0/suncalc.min.js"></script>
+
+  <style>
+    body {
+      background-color: #070b14;
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(14, 165, 233, 0.12), transparent 36%),
+        radial-gradient(circle at 88% 18%, rgba(99, 102, 241, 0.12), transparent 38%),
+        radial-gradient(circle at 50% 92%, rgba(16, 185, 129, 0.08), transparent 42%);
+      color: #e2e8f0;
+      font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+    }
+    .glass-card {
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.86) 0%, rgba(10, 15, 29, 0.92) 100%);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      box-shadow: 0 12px 32px rgba(2, 6, 23, 0.45);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #070b14; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    .leaflet-container { background: #0b1120 !important; font-family: 'Be Vietnam Pro', sans-serif !important; }
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+      background: #0f172a !important;
+      color: #e2e8f0 !important;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .leaflet-control-attribution {
+      background: rgba(15, 23, 42, 0.78) !important;
+      color: #94a3b8 !important;
+      font-size: 10px !important;
+    }
+    .leaflet-control-attribution a { color: #38bdf8 !important; }
+
+    input[type="range"] {
+      accent-color: #22d3ee;
+    }
+
+    .modal-backdrop {
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    @media (max-width: 767px) {
+      body { padding-bottom: 76px; }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- ===================================================================== -->
+  <!-- TOP NAVIGATION & COMMAND HEADER                                       -->
+  <!-- ===================================================================== -->
+  <header id="section-top" class="sticky top-0 z-40 border-b border-slate-800/80 bg-space-900/90 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <!-- Brand + PWA/Offline Quick Actions -->
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500/20 to-indigo-500/30 border border-cyan-400/30 flex items-center justify-center shadow-lg shadow-cyan-500/10 shrink-0">
+            <svg class="w-6 h-6 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+              <circle cx="17" cy="6" r="1.2" fill="currentColor" />
+              <circle cx="20" cy="9" r="0.8" fill="currentColor" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-lg font-bold tracking-tight text-white">AstroMeteo <span class="text-cyan-400">v3.0</span></h1>
+              <span class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">PWA • Offline</span>
+              <span id="networkStatusPill" class="px-2 py-0.5 text-[10px] font-mono rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">🟢 Online</span>
+            </div>
+            <p class="text-xs text-slate-400">Trạm Dự Báo Đa Mô Hình, Không Khí & Thiên Văn Thực Chiến</p>
+          </div>
+        </div>
+
+        <!-- Mobile-friendly quick action buttons -->
+        <div class="flex items-center gap-1.5 lg:hidden">
+          <button id="openFavsBtnMobile" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition flex items-center gap-1" title="Địa điểm yêu thích">
+            <span>⭐</span><span id="favCountMobile" class="font-mono">0</span>
+          </button>
+          <button id="openPwaBtnMobile" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/35 transition" title="Cài App PWA">
+            📲
+          </button>
+        </div>
+      </div>
+
+      <!-- Search Bar + GPS + Desktop App Actions -->
+      <div class="flex items-center gap-2 w-full lg:w-auto">
+        <div class="relative flex-1 lg:w-[390px]">
+          <div class="flex items-center gap-1.5">
+            <div class="relative flex-1">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <input
+                id="searchInput"
+                type="text"
+                autocomplete="off"
+                placeholder="Tìm địa điểm (Tà Xùa, Hà Giang, Phú Sĩ...)"
+                class="w-full pl-10 pr-3 py-2 text-sm rounded-xl bg-space-800/90 border border-slate-700/80 text-slate-100 placeholder-slate-400 focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400 transition"
+              />
+            </div>
+            <button
+              id="gpsBtn"
+              title="Định vị GPS hiện tại của bạn"
+              class="px-3 py-2 text-sm font-semibold rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 transition whitespace-nowrap"
+            >
+              📍
+            </button>
+            <button
+              id="searchBtn"
+              class="px-3.5 py-2 text-sm font-semibold rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition shadow-lg shadow-cyan-500/20 whitespace-nowrap"
+            >
+              Tìm
+            </button>
+          </div>
+
+          <!-- Autocomplete Dropdown -->
+          <div
+            id="searchResults"
+            class="hidden absolute left-0 right-0 mt-2 rounded-xl bg-space-800 border border-slate-700 shadow-2xl overflow-hidden z-50"
+          ></div>
+        </div>
+
+        <!-- Desktop Favorites & PWA Buttons -->
+        <div class="hidden lg:flex items-center gap-1.5">
+          <button id="openFavsBtn" class="px-3 py-2 text-xs font-semibold rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition flex items-center gap-1.5 whitespace-nowrap">
+            <span>⭐ Yêu thích</span>
+            <span id="favCountDesktop" class="px-1.5 py-0.5 rounded-md bg-amber-500/20 font-mono text-[11px]">0</span>
+          </button>
+          <button id="openPwaBtn" class="px-3 py-2 text-xs font-semibold rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-500/35 transition flex items-center gap-1.5 whitespace-nowrap">
+            <span>📲 Cài App</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Presets & API Status Strip -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 pb-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <span class="text-slate-400 font-medium whitespace-nowrap mr-1">Điểm săn nhanh:</span>
+        <button data-preset="taxua" class="preset-chip px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-cyan-500/20 hover:text-cyan-300 border border-slate-700 text-slate-200 transition whitespace-nowrap">☁️ Tà Xùa</button>
+        <button data-preset="fansipan" class="preset-chip px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-cyan-500/20 hover:text-cyan-300 border border-slate-700 text-slate-200 transition whitespace-nowrap">⛰️ Fansipan</button>
+        <button data-preset="hagiang" class="preset-chip px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-cyan-500/20 hover:text-cyan-300 border border-slate-700 text-slate-200 transition whitespace-nowrap">🌌 Đồng Văn</button>
+        <button data-preset="dalat" class="preset-chip px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-cyan-500/20 hover:text-cyan-300 border border-slate-700 text-slate-200 transition whitespace-nowrap">🌲 Đà Lạt</button>
+        <button data-preset="fuji" class="preset-chip px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-cyan-500/20 hover:text-cyan-300 border border-slate-700 text-slate-200 transition whitespace-nowrap">🗻 Núi Phú Sĩ</button>
+        <button data-preset="atacama" class="preset-chip px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-cyan-500/20 hover:text-cyan-300 border border-slate-700 text-slate-200 transition whitespace-nowrap">🔭 Atacama</button>
+      </div>
+      <div class="flex items-center gap-1.5 flex-wrap font-mono text-[10px]">
+        <span id="pillEcmwf" class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">ECMWF: ...</span>
+        <span id="pillIcon" class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">ICON: ...</span>
+        <span id="pillGfs" class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">GFS: ...</span>
+        <span id="pillAqi" class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">AQI: ...</span>
+        <span id="pillRadar" class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">Radar: ...</span>
+      </div>
+    </div>
+
+    <!-- Saved Favorites Quick-Access Ribbon -->
+    <div id="favoritesRibbon" class="hidden max-w-7xl mx-auto px-4 sm:px-6 pb-2.5 border-t border-slate-800/60 pt-2">
+      <div class="flex items-center gap-1.5 overflow-x-auto">
+        <span class="text-[11px] font-semibold text-amber-300 whitespace-nowrap mr-1">⭐ Đã lưu (Offline):</span>
+        <div id="favoritesRibbonList" class="flex items-center gap-1.5"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN DASHBOARD                                                        -->
+  <!-- ===================================================================== -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-6">
+
+    <!-- Dynamic Status Banner (Replaces alert()) -->
+    <div id="appBanner" class="hidden rounded-xl px-4 py-3 text-sm flex items-center justify-between gap-3 border transition">
+      <span id="appBannerText" class="leading-snug"></span>
+      <button id="closeBannerBtn" class="px-2 py-0.5 rounded-lg bg-black/20 hover:bg-black/40 text-xs font-semibold shrink-0">✕</button>
+    </div>
+
+    <!-- Location Hero Bar -->
+    <section class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div class="space-y-2">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h2 id="locationTitle" class="text-xl sm:text-2xl font-bold text-white">Tà Xùa, Sơn La</h2>
+          <button
+            id="toggleFavoriteBtn"
+            class="px-2.5 py-1 rounded-xl text-xs font-semibold bg-slate-800/90 hover:bg-amber-500/20 text-slate-200 hover:text-amber-300 border border-slate-700 transition flex items-center gap-1"
+            title="Lưu địa điểm này để truy cập nhanh & xem offline"
+          >
+            <span id="favStarIcon">☆</span>
+            <span id="favStarText">Lưu điểm này</span>
+          </button>
+          <button
+            id="openShareBtn"
+            class="px-2.5 py-1 rounded-xl text-xs font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/35 transition flex items-center gap-1"
+            title="Chia sẻ bản tin, tạo link tọa độ & xuất ảnh PNG"
+          >
+            <span>📤</span>
+            <span>Chia sẻ / Xuất ảnh</span>
+          </button>
+          <span id="loadingBadge" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+            <svg class="animate-spin h-3.5 w-3.5" viewBox="0 0 24 24" fill="none">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+            </svg>
+            Đang đồng bộ 3 siêu mô hình...
+          </span>
+          <span id="offlineCacheBadge" class="hidden px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+            📦 Đang xem dữ liệu Offline đã lưu
+          </span>
+        </div>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-slate-400 font-mono">
+          <span id="coordText">GPS: 21.3270°N, 104.4931°E</span>
+          <span id="elevationText">Lưới địa hình: -- m</span>
+          <span id="timezoneText">Múi giờ: --</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div class="px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
+          <div class="text-[11px] text-slate-400">Nhiệt Độ Hiện Tại</div>
+          <div id="heroCurrentTemp" class="text-lg sm:text-xl font-bold font-mono text-amber-300">--°C</div>
+          <div id="heroFeelsLike" class="text-[10px] font-mono text-slate-400">Cảm giác: --°C</div>
+        </div>
+        <div class="px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
+          <div class="text-[11px] text-slate-400">Điểm Săn Sao Đêm</div>
+          <div id="heroNightScore" class="text-lg sm:text-xl font-bold font-mono text-emerald-400">--/100</div>
+        </div>
+        <div class="px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
+          <div class="text-[11px] text-slate-400">Độ Tin Cậy Mô Hình</div>
+          <div id="heroConsensus" class="text-lg sm:text-xl font-bold font-mono text-cyan-400">--%</div>
+        </div>
+        <div class="px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
+          <div class="text-[11px] text-slate-400">Cập nhật lúc</div>
+          <div id="lastUpdateText" class="text-sm sm:text-base font-bold font-mono text-slate-200 mt-0.5">--:--</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7-Day Forecast Selector Strip -->
+    <section>
+      <div id="dayStrip" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5"></div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- HOURLY 1-HOUR WEATHER SLOTS (00h–24h)                                 -->
+    <!-- ===================================================================== -->
+    <section id="hourlySlotsSection" class="glass-card rounded-2xl p-5 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-slate-800">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h3 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+              <span>🕒</span> Trạng Thái Thời Tiết Từng Khung Giờ Trong Ngày
+            </h3>
+            <span id="hourlySlotsDateBadge" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">
+              --
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">
+            Xem nhanh từng khung 1 giờ (00h–01h đến 23h–24h): xác suất mưa, trạng thái trời mây / quang mây & nhiệt độ tại độ cao đứng
+          </p>
+        </div>
+
+        <!-- Period Filter Tabs -->
+        <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-900/90 border border-slate-800 text-xs font-semibold self-start md:self-center">
+          <button data-slot-filter="all" class="slot-filter-btn px-2.5 py-1.5 rounded-lg bg-cyan-500 text-slate-950 transition">Cả ngày (24h)</button>
+          <button data-slot-filter="morning" class="slot-filter-btn px-2.5 py-1.5 rounded-lg text-slate-300 hover:bg-slate-800 transition">Sáng (06–12h)</button>
+          <button data-slot-filter="afternoon" class="slot-filter-btn px-2.5 py-1.5 rounded-lg text-slate-300 hover:bg-slate-800 transition">Chiều (12–18h)</button>
+          <button data-slot-filter="night" class="slot-filter-btn px-2.5 py-1.5 rounded-lg text-slate-300 hover:bg-slate-800 transition">Tối & Đêm</button>
+        </div>
+      </div>
+
+      <div id="hourlySlotsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SECTION 0: BEST DAY OF THE WEEK (5 CRITERIA + AIR QUALITY)            -->
+    <!-- ===================================================================== -->
+    <section id="bestDaySection" class="glass-card rounded-2xl p-5 space-y-4 border-amber-500/25">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-slate-800">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h3 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+              <span>🏆</span> Kết Luận Ngày Đẹp Nhất Trong Tuần
+            </h3>
+            <span id="bestDayScoreBadge" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+              --/100 điểm
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">
+            Chấm điểm ban ngày (07:00–17:00) theo 5 tiêu chí: Quang mây • 17–25°C • Gió vừa phải • Có nắng • Không khí an toàn (US AQI)
+          </p>
+        </div>
+        <button id="jumpToWinnerBtn" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition shadow-lg shadow-amber-500/20 self-start md:self-center whitespace-nowrap">
+          ⚡ Nhảy tới ngày đẹp nhất
+        </button>
+      </div>
+
+      <!-- Natural Language Verdict -->
+      <div class="p-4 rounded-xl bg-gradient-to-r from-amber-500/10 via-emerald-500/10 to-cyan-500/10 border border-amber-400/25 space-y-1.5">
+        <div id="bestDayHeadline" class="text-sm sm:text-base font-bold text-amber-200">Đang phân tích dữ liệu 7 ngày...</div>
+        <p id="bestDaySummaryText" class="text-xs sm:text-sm text-slate-200 leading-relaxed"></p>
+      </div>
+
+      <!-- 5 Criteria Checklist Cards for Currently Selected Day -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between text-xs flex-wrap gap-1">
+          <span id="criteriaDayLabel" class="font-semibold text-slate-300">Chi tiết 5 tiêu chí ngày đang chọn:</span>
+          <span class="text-slate-400 font-mono">Bấm vào thanh xếp hạng bên dưới để đối chiếu từng ngày</span>
+        </div>
+        <div id="bestDayCriteriaGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5"></div>
+      </div>
+
+      <!-- 7-Day Ranking Comparison Bar -->
+      <div class="space-y-1.5 pt-1">
+        <div class="text-xs font-semibold text-slate-400">Bảng xếp hạng 7 ngày trong tuần (thang 100 điểm):</div>
+        <div id="bestDayRankingBar" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SECTION A: MULTI-MODEL CONSENSUS (ECMWF vs ICON vs GFS)               -->
+    <!-- ===================================================================== -->
+    <section id="section-models" class="glass-card rounded-2xl p-5 space-y-5">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-800">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h3 class="text-base sm:text-lg font-bold text-white">🌐 So Sánh Chéo Đa Mô Hình & Độ Tin Cậy Đồng Thuận</h3>
+            <span id="consensusOverallBadge" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">
+              Đồng thuận: --%
+            </span>
+          </div>
+          <p id="consensusNoteText" class="text-xs text-slate-400 mt-0.5">
+            Phối hợp ECMWF IFS (Châu Âu), DWD ICON (Đức) và NOAA GFS (Mỹ) để phát hiện độ bất định và lọc nhiễu địa hình.
+          </p>
+        </div>
+
+        <!-- Weight Adjuster -->
+        <div class="flex flex-wrap items-center gap-3 p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs">
+          <label class="flex items-center gap-1.5">
+            <span class="text-cyan-300 font-semibold">ECMWF</span>
+            <input id="wEcmwf" type="range" min="0" max="100" value="45" class="w-16" />
+            <span id="wEcmwfVal" class="font-mono w-8 text-right text-slate-200">45%</span>
+          </label>
+          <label class="flex items-center gap-1.5">
+            <span class="text-violet-300 font-semibold">ICON</span>
+            <input id="wIcon" type="range" min="0" max="100" value="30" class="w-16" />
+            <span id="wIconVal" class="font-mono w-8 text-right text-slate-200">30%</span>
+          </label>
+          <label class="flex items-center gap-1.5">
+            <span class="text-amber-300 font-semibold">GFS</span>
+            <input id="wGfs" type="range" min="0" max="100" value="25" class="w-16" />
+            <span id="wGfsVal" class="font-mono w-8 text-right text-slate-200">25%</span>
+          </label>
+          <button id="resetWeightsBtn" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">Mặc định</button>
+        </div>
+      </div>
+
+      <!-- 3 Individual Model Summary Cards -->
+      <div id="modelCardsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+
+      <!-- 5-Tab Interactive Chart -->
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-900/90 border border-slate-800 text-xs font-semibold">
+            <button data-tab="clouds" class="chart-tab px-3 py-1.5 rounded-lg bg-cyan-500 text-slate-950 transition">1. Mây 3 Tầng</button>
+            <button data-tab="models" class="chart-tab px-3 py-1.5 rounded-lg text-slate-300 hover:bg-slate-800 transition">2. So Sánh 3 Mô Hình</button>
+            <button data-tab="rain" class="chart-tab px-3 py-1.5 rounded-lg text-slate-300 hover:bg-slate-800 transition">3. Mưa & CAPE</button>
+            <button data-tab="temp" class="chart-tab px-3 py-1.5 rounded-lg text-slate-300 hover:bg-slate-800 transition">4. Nhiệt, Sương & Gió</button>
+            <button data-tab="aqi" class="chart-tab px-3 py-1.5 rounded-lg text-slate-300 hover:bg-slate-800 transition">5. Không Khí (AQI & PM2.5)</button>
+          </div>
+          <span class="text-[11px] font-mono text-slate-400">Dữ liệu theo giờ địa phương (00h–23h)</span>
+        </div>
+        <div class="relative h-72 sm:h-80 w-full rounded-xl bg-slate-950/60 border border-slate-800/80 p-3">
+          <canvas id="mainChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SECTION B: MOUNTAIN CROSS-SECTION & LCL CLOUD BASE SIMULATOR          -->
+    <!-- ===================================================================== -->
+    <section class="glass-card rounded-2xl p-5 space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-800">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-white">⛰️ Mặt Cắt Địa Hình & Trần Mây Ngưng Tụ (LCL) — Phân Biệt Biển Mây / Mù Sương</h3>
+          <p class="text-xs text-slate-400 mt-0.5">
+            Kéo thanh độ cao tới đúng điểm bạn đứng (ví dụ đỉnh Sống Lưng Khủng Long 1.600m–2.800m) để hiệu chỉnh nhiệt độ, điểm sương và độ cao biển mây.
+          </p>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <label for="crossSectionHour" class="text-slate-400">Giờ khảo sát:</label>
+          <select id="crossSectionHour" class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-cyan-300 font-mono focus:outline-none focus:border-cyan-400"></select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+        <!-- SVG Mountain Visualizer -->
+        <div class="lg:col-span-7 rounded-xl bg-slate-950/80 border border-slate-800 p-3 overflow-hidden">
+          <div id="mountainSvgContainer" class="w-full"></div>
+        </div>
+
+        <!-- Elevation Controls & Telemetry -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="p-4 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-300">Độ cao vị trí bạn đứng</span>
+              <span id="userElevDisplay" class="font-mono text-base font-bold text-cyan-300">1600 m</span>
+            </div>
+            <input id="userElevSlider" type="range" min="0" max="3200" step="20" value="1600" class="w-full" />
+            <div class="flex items-center justify-between text-[11px] font-mono text-slate-400">
+              <span id="elevMinLabel">0m</span>
+              <span id="elevRefLabel" class="text-indigo-300">Lưới gốc: --m</span>
+              <span id="elevMaxLabel">3200m</span>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-slate-400">Trạng thái tại độ cao đứng:</span>
+              <span id="lclVerdictBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/35">--</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800/80">
+                <div class="text-[11px] text-slate-400">Nhiệt / Điểm sương hiệu chỉnh</div>
+                <div id="lclTempDewText" class="font-mono font-bold text-white mt-0.5">--°C / --°C</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800/80">
+                <div class="text-[11px] text-slate-400">Nguy cơ đọng sương ống kính</div>
+                <div id="lclDewRiskText" class="font-mono font-bold text-amber-300 mt-0.5">--</div>
+              </div>
+            </div>
+            <p id="lclCloudSeaText" class="text-xs text-slate-300 leading-relaxed"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SECTION C & D: NARRATIVE + ASTRONOMY + MAP/RADAR + PUSH ALERTS        -->
+    <!-- ===================================================================== -->
+    <section id="section-radar" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- Left (7 cols): Smart Narrative Report + Astronomy Telemetry -->
+      <div class="lg:col-span-7 space-y-6">
+        <!-- Smart Hourly Narrative -->
+        <div class="glass-card rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+            <div>
+              <h3 class="text-base sm:text-lg font-bold text-white">✨ Bản Tin Phân Tích Thực Chiến Theo Khung Giờ</h3>
+              <p class="text-xs text-slate-400">Tự động gom nhóm khung giờ quang mây, biển mây dưới chân và cảnh báo mưa đối lưu</p>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-xl bg-indigo-950/50 border border-indigo-500/35 space-y-1">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-cyan-300">Kết luận nhanh khung đêm (Đêm thiên văn)</div>
+            <p id="nightHighlightText" class="text-sm text-slate-100 leading-relaxed">Đang tổng hợp dữ liệu...</p>
+          </div>
+
+          <div id="narrativeBlocks" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Astronomy Telemetry (100% Mathematical Accuracy) -->
+        <div class="glass-card rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+            <div>
+              <h3 class="text-base sm:text-lg font-bold text-white">🔭 Thông Số Thiên Văn Học (Chính Xác Toán Học 100%)</h3>
+              <p class="text-xs text-slate-400">Tính toán trực tiếp theo tọa độ GPS & múi giờ địa phương: Chạng vạng, Mặt Trăng, Milky Way & Mưa sao băng</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-1">
+              <div class="text-[11px] font-semibold text-cyan-300 uppercase">🌌 Đêm Thiên Văn (Mặt Trời &lt; -18°)</div>
+              <div id="astroDarknessMain" class="text-base font-bold font-mono text-white">--:-- – --:--</div>
+              <div id="astroDarknessSub" class="text-xs text-slate-400">Hoàng hôn / Bình minh: --</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-1">
+              <div class="text-[11px] font-semibold text-amber-300 uppercase">🌙 Pha & Ánh Sáng Mặt Trăng</div>
+              <div id="moonPhaseMain" class="text-base font-bold font-mono text-white">--%</div>
+              <div id="moonPhaseSub" class="text-xs text-slate-400">Mọc / Lặn: --</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-1">
+              <div class="text-[11px] font-semibold text-violet-300 uppercase">✨ Lõi Dải Ngân Hà (Milky Way)</div>
+              <div id="milkyWayMain" class="text-sm font-bold text-white">--</div>
+              <div id="milkyWaySub" class="text-xs text-slate-400">--</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-1">
+              <div class="text-[11px] font-semibold text-emerald-300 uppercase">☄️ Mưa Sao Băng Trong Thời Điểm Này</div>
+              <div id="meteorShowerMain" class="text-sm font-bold text-white">--</div>
+              <div id="meteorShowerSub" class="text-xs text-slate-400">--</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right (5 cols): Interactive Map + RainViewer Radar + Push Alert Nowcasting -->
+      <div class="lg:col-span-5 space-y-6">
+        <div class="glass-card rounded-2xl p-5 space-y-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-bold text-white">🗺️ Bản Đồ & Radar Mưa Live</h3>
+              <p class="text-[11px] text-slate-400">Bấm bất kỳ đâu trên bản đồ để xem thời tiết • Vòng quét 15km & 30km</p>
+            </div>
+            <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none">
+              <input id="radarToggle" type="checkbox" checked class="rounded border-slate-600 bg-slate-800 text-cyan-400" />
+              <span>Radar</span>
+            </label>
+          </div>
+
+          <div id="radarMap" class="h-72 sm:h-80 w-full rounded-xl border border-slate-800 overflow-hidden z-10"></div>
+
+          <!-- Radar Playback Controls -->
+          <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <button id="radarPlayBtn" class="px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold transition">
+                ▶ Chạy Radar
+              </button>
+              <span id="radarTimeLabel" class="font-mono text-cyan-300 font-semibold">Đang tải khung radar...</span>
+            </div>
+            <input id="radarScrubber" type="range" min="0" max="0" value="0" class="w-full" />
+          </div>
+        </div>
+
+        <!-- Nowcasting & Push Alert Station -->
+        <div class="glass-card rounded-2xl p-5 space-y-3.5">
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-800">
+            <div>
+              <h3 class="text-base font-bold text-white">🔔 Trạm Nowcasting & Cảnh Báo Đẩy</h3>
+              <p id="scanModeStatus" class="text-[11px] text-slate-400">Chế độ tự động quét: Đã tắt</p>
+            </div>
+            <button id="scanNowBtn" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-500/35 transition">
+              📡 Quét Ngay
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <button id="enableNotifBtn" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-semibold transition">
+              🔔 Bật Push Alert
+            </button>
+            <button id="soundToggleBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+              🔊 Âm: Bật
+            </button>
+            <button id="testNotifBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+              🧪 Test
+            </button>
+            <select id="autoRefreshSelect" class="ml-auto px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 font-mono text-[11px]">
+              <option value="0">Tự quét: Tắt</option>
+              <option value="5">Mỗi 5 phút</option>
+              <option value="10">Mỗi 10 phút</option>
+              <option value="15">Mỗi 15 phút</option>
+            </select>
+          </div>
+
+          <div id="alertsFeed" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SECTION E: DETAILED 24-HOUR TELEMETRY TABLE                           -->
+    <!-- ===================================================================== -->
+    <section class="glass-card rounded-2xl p-5 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-800">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-white">📊 Bảng Dữ Liệu Chi Tiết 24 Giờ (Hiệu Chỉnh Theo Độ Cao Đứng)</h3>
+          <p class="text-xs text-slate-400">Hiển thị mây 3 tầng, mưa, CAPE, trần mây LCL, US AQI / PM2.5, đồng thuận 3 mô hình & điểm săn sao (chỉ chấm ban đêm)</p>
+        </div>
+        <span id="tableDateBadge" class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 font-mono text-xs text-cyan-300 self-start sm:self-center">--</span>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-slate-800 text-slate-400 uppercase text-[10px] tracking-wider">
+              <th class="py-2.5 px-2.5">Khung Giờ</th>
+              <th class="py-2.5 px-2.5">Trạng Thái</th>
+              <th class="py-2.5 px-2.5">Mây Thấp / Trung / Cao</th>
+              <th class="py-2.5 px-2.5">Mưa & CAPE</th>
+              <th class="py-2.5 px-2.5">Nhiệt / Sương / Gió</th>
+              <th class="py-2.5 px-2.5">Trần Mây LCL</th>
+              <th class="py-2.5 px-2.5">AQI / PM2.5</th>
+              <th class="py-2.5 px-2.5">Đồng Thuận</th>
+              <th class="py-2.5 px-2.5 text-right">Săn Sao</th>
+            </tr>
+          </thead>
+          <tbody id="hourlyTableBody" class="divide-y divide-slate-800/70 font-mono"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="text-center text-xs text-slate-500 py-4 space-y-1">
+      <div>AstroMeteo v3.0 PWA • Dữ liệu từ Open-Meteo (ECMWF IFS 9km, DWD ICON, NOAA GFS, Air Quality API), Radar RainViewer & Tính toán thiên văn SunCalc.</div>
+      <div class="text-[11px] text-slate-600">Hỗ trợ lưu bộ nhớ đệm Offline tự động • Chia sẻ tọa độ qua Deep Link • Xuất ảnh bản tin PNG.</div>
+    </footer>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MOBILE BOTTOM NAVIGATION BAR (APP-LIKE EXPERIENCE)                    -->
+  <!-- ===================================================================== -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-space-900/95 backdrop-blur-lg border-t border-slate-800 px-2 py-1.5 grid grid-cols-5 gap-1">
+    <button data-scroll="section-top" class="mob-nav-btn flex flex-col items-center justify-center py-1 rounded-lg text-[10px] text-cyan-300 hover:bg-slate-800/80 transition">
+      <span class="text-base leading-none mb-0.5">🏠</span><span>Tổng quan</span>
+    </button>
+    <button data-scroll="bestDaySection" class="mob-nav-btn flex flex-col items-center justify-center py-1 rounded-lg text-[10px] text-slate-300 hover:bg-slate-800/80 transition">
+      <span class="text-base leading-none mb-0.5">🏆</span><span>Đẹp nhất</span>
+    </button>
+    <button data-scroll="section-models" class="mob-nav-btn flex flex-col items-center justify-center py-1 rounded-lg text-[10px] text-slate-300 hover:bg-slate-800/80 transition">
+      <span class="text-base leading-none mb-0.5">🌐</span><span>Đa mô hình</span>
+    </button>
+    <button data-scroll="section-radar" class="mob-nav-btn flex flex-col items-center justify-center py-1 rounded-lg text-[10px] text-slate-300 hover:bg-slate-800/80 transition">
+      <span class="text-base leading-none mb-0.5">🗺️</span><span>Radar</span>
+    </button>
+    <button id="mobShareNavBtn" class="flex flex-col items-center justify-center py-1 rounded-lg text-[10px] text-amber-300 hover:bg-slate-800/80 transition">
+      <span class="text-base leading-none mb-0.5">📤</span><span>Chia sẻ</span>
+    </button>
+  </nav>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: SHARE BRIEFING, DEEP LINK & EXPORT PNG POSTER                -->
+  <!-- ===================================================================== -->
+  <div id="shareModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-5 space-y-4 border border-cyan-500/30 shadow-2xl">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div>
+          <h3 class="text-lg font-bold text-white flex items-center gap-2"><span>📤</span> Chia Sẻ Bản Tin & Xuất Ảnh Thẻ Dự Báo</h3>
+          <p class="text-xs text-slate-400">Gửi bản tin nhanh qua Zalo/Facebook, chia sẻ Deep Link tọa độ hoặc tải ảnh Poster PNG</p>
+        </div>
+        <button data-close-modal="shareModal" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm">✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Left: Text Briefing & Deep Link -->
+        <div class="space-y-3">
+          <div>
+            <label class="text-xs font-semibold text-slate-300 block mb-1.5">Bản tin văn bản thực chiến (có thể chỉnh sửa)</label>
+            <textarea id="shareBriefingText" rows="11" class="w-full p-3 rounded-xl bg-slate-950/90 border border-slate-700 text-xs font-mono text-slate-200 leading-relaxed focus:outline-none focus:border-cyan-400"></textarea>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button id="copyBriefingBtn" class="flex-1 px-3 py-2 rounded-xl text-xs font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition">
+              📋 Sao chép bản tin
+            </button>
+            <button id="nativeShareBtn" class="px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-500/35 transition">
+              📲 Chia sẻ nhanh
+            </button>
+          </div>
+
+          <!-- Deep Link Box -->
+          <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-1.5">
+            <div class="text-[11px] font-semibold text-slate-300">🔗 Link mở trực tiếp đúng tọa độ & độ cao này:</div>
+            <div class="flex items-center gap-2">
+              <input id="shareDeepLinkInput" type="text" readonly class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-[11px] font-mono text-cyan-300" />
+              <button id="copyLinkBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 transition whitespace-nowrap">Copy Link</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Visual PNG Poster Canvas Preview -->
+        <div class="space-y-3 flex flex-col">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-300">🖼️ Xem trước Ảnh Thẻ Bản Tin (PNG)</span>
+            <span class="text-[11px] font-mono text-slate-400">900 × 1120 px</span>
+          </div>
+          <div class="flex-1 rounded-xl bg-slate-950 border border-slate-800 p-2 flex items-center justify-center overflow-hidden">
+            <canvas id="sharePosterCanvas" width="900" height="1120" class="w-full max-w-[290px] h-auto rounded-lg shadow-xl border border-slate-700/60"></canvas>
+          </div>
+          <button id="downloadPosterBtn" class="w-full px-3 py-2.5 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition shadow-lg shadow-emerald-500/20">
+            ⬇️ Tải ảnh bản tin (.PNG)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: FAVORITES & OFFLINE CACHE MANAGER                            -->
+  <!-- ===================================================================== -->
+  <div id="favoritesModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl w-full max-w-2xl max-h-[88vh] overflow-y-auto p-5 space-y-4 border border-amber-500/30 shadow-2xl">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div>
+          <h3 class="text-lg font-bold text-white flex items-center gap-2"><span>⭐</span> Địa Điểm Yêu Thích & Dữ Liệu Offline</h3>
+          <p class="text-xs text-slate-400">Mỗi điểm đã xem tự động lưu bộ nhớ đệm để bạn vẫn xem được dự báo khi lên núi mất sóng 4G</p>
+        </div>
+        <button data-close-modal="favoritesModal" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm">✕</button>
+      </div>
+
+      <div id="favoritesModalList" class="space-y-2.5"></div>
+
+      <div class="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span id="offlineStorageInfo" class="font-mono text-slate-400">Bộ nhớ đệm: 0 địa điểm</span>
+        <div class="flex items-center gap-2">
+          <button id="clearCacheBtn" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition">
+            🗑️ Xóa bộ nhớ đệm
+          </button>
+          <button data-close-modal="favoritesModal" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
+            Đóng
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: PWA INSTALL & HOSTING PACKAGER                               -->
+  <!-- ===================================================================== -->
+  <div id="pwaModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl w-full max-w-xl max-h-[88vh] overflow-y-auto p-5 space-y-4 border border-indigo-500/35 shadow-2xl">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div>
+          <h3 class="text-lg font-bold text-white flex items-center gap-2"><span>📲</span> Cài Đặt AstroMeteo Lên Điện Thoại (PWA)</h3>
+          <p class="text-xs text-slate-400">Chạy toàn màn hình như ứng dụng thật, hỗ trợ biểu tượng ngoài màn hình chính & xem Offline</p>
+        </div>
+        <button data-close-modal="pwaModal" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm">✕</button>
+      </div>
+
+      <div id="pwaDirectInstallBox" class="hidden p-4 rounded-xl bg-gradient-to-r from-cyan-500/15 to-indigo-500/15 border border-cyan-400/40 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-sm font-bold text-white">Sẵn sàng cài đặt trực tiếp!</div>
+          <div class="text-xs text-slate-300">Trình duyệt đã hỗ trợ cài AstroMeteo vào thiết bị của bạn.</div>
+        </div>
+        <button id="triggerPwaInstallBtn" class="px-4 py-2 rounded-xl text-xs font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition whitespace-nowrap">
+          Cài ngay
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div class="p-3.5 rounded-xl bg-slate-900/85 border border-slate-800 space-y-1.5">
+          <div class="font-bold text-white flex items-center gap-1.5"><span>🍎</span> Trên iPhone / iPad (Safari)</div>
+          <ol class="list-decimal list-inside space-y-1 text-slate-300 leading-relaxed">
+            <li>Mở trang web này bằng trình duyệt <strong>Safari</strong>.</li>
+            <li>Bấm nút <strong>Chia sẻ (Share)</strong> ở thanh công cụ dưới cùng.</li>
+            <li>Chọn <strong>"Thêm vào MH chính" (Add to Home Screen)</strong>.</li>
+          </ol>
+        </div>
+        <div class="p-3.5 rounded-xl bg-slate-900/85 border border-slate-800 space-y-1.5">
+          <div class="font-bold text-white flex items-center gap-1.5"><span>🤖</span> Trên Android (Chrome / Edge)</div>
+          <ol class="list-decimal list-inside space-y-1 text-slate-300 leading-relaxed">
+            <li>Mở trang web bằng <strong>Google Chrome</strong>.</li>
+            <li>Bấm menu <strong>3 chấm (⋮)</strong> ở góc trên bên phải.</li>
+            <li>Chọn <strong>"Cài đặt ứng dụng"</strong> hoặc <strong>"Thêm vào MH chính"</strong>.</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="p-4 rounded-xl bg-slate-900/90 border border-indigo-500/30 space-y-2.5">
+        <div class="text-xs font-bold text-indigo-300">🚀 Bộ file đóng gói PWA để đưa lên Host riêng (GitHub Pages / Vercel / Netlify)</div>
+        <p class="text-[11px] text-slate-400 leading-relaxed">
+          Đặt 2 file dưới đây cùng thư mục với <code class="text-cyan-300">index.html</code> trên máy chủ HTTPS để kích hoạt Service Worker chạy Offline 100% cả giao diện lẫn dữ liệu:
+        </p>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button id="dlManifestBtn" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 transition">
+            ⬇️ Tải manifest.json
+          </button>
+          <button id="dlSwBtn" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 transition">
+            ⬇️ Tải sw.js (Service Worker)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS, PRESETS & GLOBAL APPLICATION STATE
+    // =========================================================================
+    const PRESETS = {
+      taxua:    { name: 'Tà Xùa, Sơn La (Sống Lưng Khủng Long)', lat: 21.3270, lon: 104.4931, userElev: 1620 },
+      fansipan: { name: 'Đỉnh Fansipan, Sa Pa',                  lat: 22.3033, lon: 103.7750, userElev: 3143 },
+      hagiang:  { name: 'Cao nguyên đá Đồng Văn',                lat: 23.2775, lon: 105.3627, userElev: 1150 },
+      dalat:    { name: 'Đà Lạt, Lâm Đồng',                      lat: 11.9404, lon: 108.4583, userElev: 1500 },
+      fuji:     { name: 'Núi Phú Sĩ, Nhật Bản',                  lat: 35.3606, lon: 138.7274, userElev: 3776 },
+      atacama:  { name: 'Sa mạc Atacama, Chile',                 lat: -23.8634, lon: -69.1328, userElev: 2400 }
+    };
+
+    const METEOR_SHOWERS = [
+      { name: 'Quadrantids',     startM: 1,  startD: 1,  endM: 1,  endD: 6,  peak: '03–04/01', zhr: 110 },
+      { name: 'Lyrids',          startM: 4,  startD: 16, endM: 4,  endD: 25, peak: '22–23/04', zhr: 18 },
+      { name: 'Eta Aquariids',   startM: 4,  startD: 19, endM: 5,  endD: 28, peak: '05–06/05', zhr: 50 },
+      { name: 'Delta Aquariids', startM: 7,  startD: 12, endM: 8,  endD: 23, peak: '29–30/07', zhr: 25 },
+      { name: 'Perseids',        startM: 7,  startD: 17, endM: 8,  endD: 24, peak: '12–13/08', zhr: 100 },
+      { name: 'Orionids',        startM: 10, startD: 2,  endM: 11, endD: 7,  peak: '21–22/10', zhr: 20 },
+      { name: 'Leonids',         startM: 11, startD: 6,  endM: 11, endD: 30, peak: '17–18/11', zhr: 15 },
+      { name: 'Geminids',        startM: 12, startD: 4,  endM: 12, endD: 20, peak: '13–14/12', zhr: 120 },
+      { name: 'Ursids',          startM: 12, startD: 17, endM: 12, endD: 26, peak: '22–23/12', zhr: 10 }
+    ];
+
+    const state = {
+      location: { ...PRESETS.taxua },
+      bestData: null,
+      multiData: null,
+      aqiData: null,
+      weeklyBestEval: null,
+      selectedDayIndex: 0,
+      hourlySlotFilter: 'all',
+      activeChartTab: 'clouds',
+      weights: { ecmwf: 45, icon: 30, gfs: 25 },
+      userElev: 1600,
+      crossSectionHour: 21,
+      chartInstance: null,
+      map: null,
+      marker: null,
+      circle15: null,
+      circle30: null,
+      radarHost: '',
+      radarFrames: [],
+      radarLayers: {},
+      radarCurrentIndex: 0,
+      radarPlaying: false,
+      radarTimer: null,
+      radarVisible: true,
+      soundEnabled: true,
+      autoRefreshTimer: null,
+      alerts: [],
+      favorites: [],
+      deferredPrompt: null,
+      isOfflineMode: false,
+      currentCacheTime: null,
+      pendingElevOverride: null
+    };
+
+    let searchDebounce = null;
+
+    // =========================================================================
+    // 2. STORAGE KEYS, PWA MANIFEST, NETWORK STATUS & UTILITIES
+    // =========================================================================
+    const STORAGE_KEYS = {
+      FAVS: 'astrometeo_v3_favorites',
+      CACHE: 'astrometeo_v3_offline_cache',
+      PREFS: 'astrometeo_v3_user_prefs'
+    };
+
+    function clamp(val, min, max) {
+      return Math.min(max, Math.max(min, val));
+    }
+
+    function isValidNum(v) {
+      return typeof v === 'number' && Number.isFinite(v);
+    }
+
+    function locCacheKey(lat, lon) {
+      return `${Number(lat).toFixed(3)}_${Number(lon).toFixed(3)}`;
+    }
+
+    function getViDay(dateStr) {
+      if (!dateStr) return '--';
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+      const names = ['Chủ Nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+      return names[dt.getUTCDay()];
+    }
+
+    function formatDDMM(dateStr) {
+      if (!dateStr) return '--/--';
+      const parts = dateStr.split('-');
+      return `${parts[2]}/${parts[1]}`;
+    }
+
+    function formatLocalTime(dateObj, utcOffsetSec) {
+      if (!dateObj || isNaN(dateObj.getTime())) return '--:--';
+      const shifted = new Date(dateObj.getTime() + (utcOffsetSec || 0) * 1000);
+      const hh = String(shifted.getUTCHours()).padStart(2, '0');
+      const mm = String(shifted.getUTCMinutes()).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+
+    function localIsoToUtcDate(isoHourStr, utcOffsetSec) {
+      const [datePart, timePart] = isoHourStr.split('T');
+      const [y, m, d] = datePart.split('-').map(Number);
+      const [hh, mm] = (timePart || '00:00').split(':').map(Number);
+      const utcMs = Date.UTC(y, m - 1, d, hh || 0, mm || 0, 0) - (utcOffsetSec || 0) * 1000;
+      return new Date(utcMs);
+    }
+
+    function getTargetLocalHour(utcOffsetSec) {
+      const shifted = new Date(Date.now() + (utcOffsetSec || 0) * 1000);
+      return shifted.getUTCHours();
+    }
+
+    function showBanner(message, type = 'info') {
+      const banner = document.getElementById('appBanner');
+      const textEl = document.getElementById('appBannerText');
+      if (!banner || !textEl) return;
+      const styles = {
+        info: 'bg-cyan-500/15 border-cyan-500/35 text-cyan-200',
+        success: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-200',
+        warn: 'bg-amber-500/15 border-amber-500/35 text-amber-200',
+        error: 'bg-rose-500/15 border-rose-500/35 text-rose-200'
+      };
+      banner.className = `rounded-xl px-4 py-3 text-sm flex items-center justify-between gap-3 border transition ${styles[type] || styles.info}`;
+      textEl.textContent = message;
+      banner.classList.remove('hidden');
+    }
+
+    function setPillStatus(id, label, ok) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (ok === 'loading') {
+        el.textContent = `${label}: ...`;
+        el.className = 'px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700';
+      } else if (ok) {
+        el.textContent = `${label}: Live`;
+        el.className = 'px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/35';
+      } else {
+        el.textContent = `${label}: N/A`;
+        el.className = 'px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/35';
+      }
+    }
+
+    function getAqiBadgeInfo(aqi) {
+      if (!isValidNum(aqi)) {
+        return { label: 'Chưa có dữ liệu', cls: 'bg-slate-800 text-slate-400 border-slate-700', safe: true };
+      }
+      if (aqi <= 50) return { label: 'Tốt', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40', safe: true };
+      if (aqi <= 100) return { label: 'Trung bình', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/40', safe: true };
+      if (aqi <= 150) return { label: 'Kém (nhạy cảm)', cls: 'bg-orange-500/15 text-orange-300 border-orange-500/40', safe: false };
+      return { label: 'Ô nhiễm cao', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/40', safe: false };
+    }
+
+    function playAlertBeep(level = 'info') {
+      if (!state.soundEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = level === 'warn' ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(level === 'warn' ? 780 : 540, ctx.currentTime);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.28);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.3);
+      } catch (_) {}
+    }
+
+    function copyTextToClipboard(text, successMsg) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showBanner(successMsg || 'Đã sao chép vào bộ nhớ tạm!', 'success');
+      } catch (err) {
+        showBanner('Không thể sao chép tự động, vui lòng bôi đen và copy thủ công.', 'warn');
+      }
+    }
+
+    function downloadTextFile(filename, content, mimeType = 'text/plain') {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function updateNetworkPill() {
+      const pill = document.getElementById('networkStatusPill');
+      if (!pill) return;
+      if (navigator.onLine) {
+        pill.textContent = '🟢 Online';
+        pill.className = 'px-2 py-0.5 text-[10px] font-mono rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+      } else {
+        pill.textContent = '🟠 Offline';
+        pill.className = 'px-2 py-0.5 text-[10px] font-mono rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40';
+      }
+    }
+
+    function setupPwaManifestAndEvents() {
+      const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#0b1120"/><circle cx="58" cy="64" r="34" fill="#22d3ee"/><circle cx="72" cy="54" r="30" fill="#0b1120"/><circle cx="92" cy="36" r="5" fill="#fbbf24"/><circle cx="102" cy="54" r="3.5" fill="#e2e8f0"/></svg>`;
+      const iconUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgIcon)}`;
+      const fav = document.getElementById('dynamicFavicon');
+      const apple = document.getElementById('dynamicAppleIcon');
+      if (fav) fav.href = iconUrl;
+      if (apple) apple.href = iconUrl;
+
+      try {
+        const manifestObj = {
+          name: 'AstroMeteo v3.0 — Dự Báo Đa Mô Hình & Thiên Văn',
+          short_name: 'AstroMeteo',
+          start_url: location.href,
+          display: 'standalone',
+          background_color: '#070b14',
+          theme_color: '#0b1120',
+          icons: [{ src: iconUrl, sizes: '192x192', type: 'image/svg+xml' }]
+        };
+        const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+        const manifestEl = document.getElementById('dynamicManifest');
+        if (manifestEl) manifestEl.href = URL.createObjectURL(blob);
+      } catch (_) {}
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        state.deferredPrompt = e;
+        const box = document.getElementById('pwaDirectInstallBox');
+        if (box) box.classList.remove('hidden');
+      });
+
+      updateNetworkPill();
+      window.addEventListener('online', () => {
+        updateNetworkPill();
+        showBanner('Đã kết nối lại mạng — bạn có thể cập nhật dữ liệu mới nhất.', 'success');
+      });
+      window.addEventListener('offline', () => {
+        updateNetworkPill();
+        showBanner('Mất kết nối mạng — AstroMeteo chuyển sang chế độ đọc bộ nhớ đệm Offline.', 'warn');
+      });
+    }
+
+    // =========================================================================
+    // 3. LOCAL STORAGE: FAVORITES, PREFERENCES & OFFLINE CACHE
+    // =========================================================================
+    function loadFavorites() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.FAVS);
+        state.favorites = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(state.favorites)) state.favorites = [];
+      } catch (_) {
+        state.favorites = [];
+      }
+    }
+
+    function persistFavorites() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.FAVS, JSON.stringify(state.favorites));
+      } catch (_) {}
+      renderFavoritesUI();
+    }
+
+    function loadOfflineCacheMap() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.CACHE);
+        const obj = raw ? JSON.parse(raw) : {};
+        return obj && typeof obj === 'object' ? obj : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function saveOfflineSnapshot(lat, lon, payload) {
+      try {
+        const map = loadOfflineCacheMap();
+        const key = locCacheKey(lat, lon);
+        map[key] = { ...payload, savedAt: Date.now() };
+        // Keep only 8 most recent locations to avoid quota issues
+        const entries = Object.entries(map).sort((a, b) => (b[1].savedAt || 0) - (a[1].savedAt || 0)).slice(0, 8);
+        localStorage.setItem(STORAGE_KEYS.CACHE, JSON.stringify(Object.fromEntries(entries)));
+      } catch (_) {}
+    }
+
+    function saveUserPrefs() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.PREFS, JSON.stringify({
+          location: state.location,
+          weights: state.weights,
+          soundEnabled: state.soundEnabled
+        }));
+      } catch (_) {}
+    }
+
+    function loadUserPrefs() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.PREFS);
+        if (!raw) return null;
+        const p = JSON.parse(raw);
+        if (p.weights) {
+          state.weights = {
+            ecmwf: isValidNum(p.weights.ecmwf) ? p.weights.ecmwf : 45,
+            icon: isValidNum(p.weights.icon) ? p.weights.icon : 30,
+            gfs: isValidNum(p.weights.gfs) ? p.weights.gfs : 25
+          };
+          const sum = Math.max(1, state.weights.ecmwf + state.weights.icon + state.weights.gfs);
+          document.getElementById('wEcmwf').value = state.weights.ecmwf;
+          document.getElementById('wIcon').value = state.weights.icon;
+          document.getElementById('wGfs').value = state.weights.gfs;
+          document.getElementById('wEcmwfVal').textContent = `${Math.round((state.weights.ecmwf / sum) * 100)}%`;
+          document.getElementById('wIconVal').textContent = `${Math.round((state.weights.icon / sum) * 100)}%`;
+          document.getElementById('wGfsVal').textContent = `${Math.round((state.weights.gfs / sum) * 100)}%`;
+        }
+        if (typeof p.soundEnabled === 'boolean') {
+          state.soundEnabled = p.soundEnabled;
+          const btn = document.getElementById('soundToggleBtn');
+          if (btn) btn.textContent = state.soundEnabled ? '🔊 Âm: Bật' : '🔇 Âm: Tắt';
+        }
+        // Tự động hiệu chỉnh tọa độ Tà Xùa cũ (lệch xuống thung lũng Bắc Yên ~450m) lên đúng đỉnh săn mây (~1620m)
+        if (p.location && Math.abs(p.location.lat - 21.258) < 0.005 && Math.abs(p.location.lon - 104.458) < 0.005) {
+          return { ...PRESETS.taxua };
+        }
+        return p.location || null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function populateCrossSectionHours() {
+      const sel = document.getElementById('crossSectionHour');
+      if (!sel) return;
+      sel.innerHTML = Array.from({ length: 24 }, (_, h) => {
+        const lbl = `${String(h).padStart(2, '0')}:00`;
+        return `<option value="${h}" ${h === state.crossSectionHour ? 'selected' : ''}>${lbl}</option>`;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 4. DATA FETCHING (ECMWF, ICON, GFS, AQI + OFFLINE FALLBACK)
+    // =========================================================================
+    function selectLocation(locObj, preserveDay = false) {
+      state.location = {
+        name: locObj.name || `Tọa độ (${Number(locObj.lat).toFixed(3)}, ${Number(locObj.lon).toFixed(3)})`,
+        lat: Number(locObj.lat),
+        lon: Number(locObj.lon)
+      };
+      if (isValidNum(locObj.userElev)) {
+        state.pendingElevOverride = locObj.userElev;
+      }
+      if (!preserveDay) state.selectedDayIndex = 0;
+
+      document.getElementById('locationTitle').textContent = state.location.name;
+      document.getElementById('coordText').textContent =
+        `GPS: ${Math.abs(state.location.lat).toFixed(4)}°${state.location.lat >= 0 ? 'N' : 'S'}, ${Math.abs(state.location.lon).toFixed(4)}°${state.location.lon >= 0 ? 'E' : 'W'}`;
+
+      updateFavoriteButtonState();
+      updateMapLocation(state.location.lat, state.location.lon, state.location.name);
+      saveUserPrefs();
+      fetchAllData(state.location.lat, state.location.lon);
+    }
+
+    async function fetchAllData(lat, lon) {
+      const badge = document.getElementById('loadingBadge');
+      const offlineBadge = document.getElementById('offlineCacheBadge');
+      if (badge) badge.classList.remove('hidden');
+
+      setPillStatus('pillEcmwf', 'ECMWF', 'loading');
+      setPillStatus('pillIcon', 'ICON', 'loading');
+      setPillStatus('pillGfs', 'GFS', 'loading');
+      setPillStatus('pillAqi', 'AQI', 'loading');
+
+      const bestParams = new URLSearchParams({
+        latitude: lat,
+        longitude: lon,
+        timezone: 'auto',
+        forecast_days: 7,
+        hourly: [
+          'temperature_2m', 'apparent_temperature', 'relative_humidity_2m', 'dew_point_2m',
+          'precipitation', 'precipitation_probability',
+          'cloud_cover', 'cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high',
+          'wind_speed_10m', 'cape', 'sunshine_duration', 'shortwave_radiation'
+        ].join(','),
+        daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max'
+      });
+
+      const multiParams = new URLSearchParams({
+        latitude: lat,
+        longitude: lon,
+        timezone: 'auto',
+        forecast_days: 7,
+        models: 'ecmwf_ifs025,icon_seamless,gfs_seamless',
+        hourly: 'cloud_cover,precipitation,temperature_2m'
+      });
+
+      const aqiParams = new URLSearchParams({
+        latitude: lat,
+        longitude: lon,
+        timezone: 'auto',
+        forecast_days: 5,
+        hourly: 'us_aqi,pm2_5,pm10'
+      });
+
+      try {
+        if (!navigator.onLine) throw new Error('OFFLINE');
+
+        const [bestRes, multiRes, aqiRes] = await Promise.all([
+          fetch(`https://api.open-meteo.com/v1/forecast?${bestParams}`),
+          fetch(`https://api.open-meteo.com/v1/forecast?${multiParams}`).catch(() => null),
+          fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?${aqiParams}`).catch(() => null)
+        ]);
+
+        if (!bestRes.ok) throw new Error(`HTTP ${bestRes.status}`);
+        const bestJson = await bestRes.json();
+        const multiJson = multiRes && multiRes.ok ? await multiRes.json() : null;
+        const aqiJson = aqiRes && aqiRes.ok ? await aqiRes.json() : null;
+
+        state.bestData = bestJson;
+        state.multiData = multiJson;
+        state.aqiData = aqiJson;
+        state.isOfflineMode = false;
+        state.currentCacheTime = Date.now();
+
+        if (offlineBadge) offlineBadge.classList.add('hidden');
+        saveOfflineSnapshot(lat, lon, { bestData: bestJson, multiData: multiJson, aqiData: aqiJson });
+
+        applyFetchedDataToUI();
+        runNowcastScan(false);
+      } catch (err) {
+        const cacheMap = loadOfflineCacheMap();
+        const cached = cacheMap[locCacheKey(lat, lon)];
+        if (cached && cached.bestData) {
+          state.bestData = cached.bestData;
+          state.multiData = cached.multiData || null;
+          state.aqiData = cached.aqiData || null;
+          state.isOfflineMode = true;
+          state.currentCacheTime = cached.savedAt;
+          if (offlineBadge) offlineBadge.classList.remove('hidden');
+          showBanner(`Đang hiển thị dữ liệu Offline đã lưu lúc ${new Date(cached.savedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}.`, 'warn');
+          applyFetchedDataToUI();
+        } else {
+          showBanner('Không thể tải dữ liệu thời tiết (kiểm tra kết nối mạng hoặc thử lại sau).', 'error');
+          setPillStatus('pillEcmwf', 'ECMWF', false);
+          setPillStatus('pillIcon', 'ICON', false);
+          setPillStatus('pillGfs', 'GFS', false);
+          setPillStatus('pillAqi', 'AQI', false);
+        }
+      } finally {
+        if (badge) badge.classList.add('hidden');
+      }
+    }
+
+    function applyFetchedDataToUI() {
+      const b = state.bestData;
+      const m = state.multiData && state.multiData.hourly ? state.multiData.hourly : null;
+      const a = state.aqiData && state.aqiData.hourly ? state.aqiData.hourly : null;
+
+      setPillStatus('pillEcmwf', 'ECMWF', Boolean(m && m.cloud_cover_ecmwf_ifs025));
+      setPillStatus('pillIcon', 'ICON', Boolean(m && m.cloud_cover_icon_seamless));
+      setPillStatus('pillGfs', 'GFS', Boolean(m && m.cloud_cover_gfs_seamless));
+      setPillStatus('pillAqi', 'AQI', Boolean(a && a.us_aqi));
+
+      const gridElev = Math.round(b.elevation || 0);
+      const maxSlider = Math.max(3200, gridElev + 1600);
+      const slider = document.getElementById('userElevSlider');
+      slider.min = 0;
+      slider.max = maxSlider;
+      document.getElementById('elevMinLabel').textContent = '0m';
+      document.getElementById('elevMaxLabel').textContent = `${maxSlider}m`;
+      document.getElementById('elevRefLabel').textContent = `Lưới gốc: ${gridElev}m`;
+
+      if (isValidNum(state.pendingElevOverride)) {
+        state.userElev = clamp(state.pendingElevOverride, 0, maxSlider);
+        state.pendingElevOverride = null;
+      } else {
+        state.userElev = clamp(gridElev, 0, maxSlider);
+      }
+      slider.value = state.userElev;
+
+      document.getElementById('elevationText').textContent = `Lưới địa hình: ${gridElev} m`;
+      document.getElementById('timezoneText').textContent = `Múi giờ: ${b.timezone || '--'} (${b.timezone_abbreviation || ''})`;
+      document.getElementById('lastUpdateText').textContent =
+        new Date(state.currentCacheTime || Date.now()).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+
+      state.weeklyBestEval = evaluateWeeklyBestDay();
+      renderFavoritesUI();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 5. ENRICHED HOURLY TELEMETRY, MULTI-MODEL CONSENSUS & ASTRONOMY SCORING
+    // =========================================================================
+    function getDayEnrichedHours(dayIndex) {
+      const b = state.bestData;
+      if (!b || !b.hourly) return [];
+      const hData = b.hourly;
+      const mData = state.multiData && state.multiData.hourly ? state.multiData.hourly : null;
+      const aData = state.aqiData && state.aqiData.hourly ? state.aqiData.hourly : null;
+
+      // Map AQI by ISO hour string for safe alignment
+      const aqiLookup = {};
+      if (aData && aData.time) {
+        aData.time.forEach((t, idx) => {
+          aqiLookup[t] = {
+            usAqi: isValidNum(aData.us_aqi?.[idx]) ? Math.round(aData.us_aqi[idx]) : null,
+            pm25: isValidNum(aData.pm2_5?.[idx]) ? Number(aData.pm2_5[idx].toFixed(1)) : null,
+            pm10: isValidNum(aData.pm10?.[idx]) ? Number(aData.pm10[idx].toFixed(1)) : null
+          };
+        });
+      }
+
+      const gridElev = b.elevation || 0;
+      const dElev = state.userElev - gridElev; // meters above/below grid
+      const utcOffsetSec = b.utc_offset_seconds || 0;
+      const startIdx = dayIndex * 24;
+
+      const wSum = Math.max(1, state.weights.ecmwf + state.weights.icon + state.weights.gfs);
+      const wE = state.weights.ecmwf / wSum;
+      const wI = state.weights.icon / wSum;
+      const wG = state.weights.gfs / wSum;
+
+      const rows = [];
+      for (let hr = 0; hr < 24; hr++) {
+        const i = startIdx + hr;
+        const iso = hData.time[i];
+        if (!iso) break;
+
+        const fallbackTemp = hData.temperature_2m[i] ?? 20;
+        const rawApparent = hData.apparent_temperature?.[i] ?? fallbackTemp;
+        const baseDew = hData.dew_point_2m[i] ?? 14;
+        const rh = Math.round(hData.relative_humidity_2m[i] ?? 70);
+        const cLow = Math.round(hData.cloud_cover_low[i] ?? 0);
+        const cMid = Math.round(hData.cloud_cover_mid[i] ?? 0);
+        const cHigh = Math.round(hData.cloud_cover_high[i] ?? 0);
+        const baseCloud = Math.round(hData.cloud_cover[i] ?? 0);
+        const baseRain = Number((hData.precipitation[i] ?? 0).toFixed(1));
+        const rainProb = Math.round(hData.precipitation_probability?.[i] ?? (baseRain > 0 ? 70 : 0));
+        const wind = Number((hData.wind_speed_10m[i] ?? 0).toFixed(1));
+        const cape = Math.round(hData.cape?.[i] ?? 0);
+        const sunshine = Math.round(hData.sunshine_duration?.[i] ?? 0);
+        const radiation = Math.round(hData.shortwave_radiation?.[i] ?? 0);
+
+        // Trộn đồng thuận nhiệt độ từ cả 3 siêu mô hình ECMWF, ICON, GFS theo trọng số
+        const rawETemp = isValidNum(mData?.temperature_2m_ecmwf_ifs025?.[i]) ? mData.temperature_2m_ecmwf_ifs025[i] : fallbackTemp;
+        const rawITemp = isValidNum(mData?.temperature_2m_icon_seamless?.[i]) ? mData.temperature_2m_icon_seamless[i] : fallbackTemp;
+        const rawGTemp = isValidNum(mData?.temperature_2m_gfs_seamless?.[i]) ? mData.temperature_2m_gfs_seamless[i] : fallbackTemp;
+        const baseTemp = rawETemp * wE + rawITemp * wI + rawGTemp * wG;
+
+        // Hiệu chỉnh nhiệt độ theo độ cao đứng (dùng suất giảm nhiệt ẩm 0.52°C/100m khi ẩm >=85%, khô 0.65°C/100m)
+        const lapsePer100m = rh >= 85 ? 0.52 : 0.65;
+        const tempElevDelta = (dElev / 100) * lapsePer100m;
+        const adjTemp = Number((baseTemp - tempElevDelta).toFixed(1));
+        const feelsLike = Number(((rawApparent + (baseTemp - fallbackTemp)) - tempElevDelta).toFixed(1));
+        const adjDew = Number((Math.min(adjTemp, baseDew - (dElev / 100) * 0.2)).toFixed(1));
+        const eTemp = Number((rawETemp - tempElevDelta).toFixed(1));
+        const iTemp = Number((rawITemp - tempElevDelta).toFixed(1));
+        const gTemp = Number((rawGTemp - tempElevDelta).toFixed(1));
+
+        // Lifting Condensation Level (Espy approximation: LCL_agl = 125 * (T - Td))
+        const lclAgl = Math.max(0, Math.round(125 * Math.max(0, baseTemp - baseDew)));
+        const lclAbs = Math.round(gridElev + lclAgl);
+
+        // Cloud sea / fog zone assessment at standing elevation
+        const cloudTopEst = lclAbs + 280;
+        const aboveCloudSea = cLow >= 45 && cMid <= 25 && cHigh <= 30 && state.userElev >= cloudTopEst - 80;
+        const inFogZone = (cLow >= 50 && state.userElev >= lclAbs - 120 && state.userElev <= cloudTopEst + 80) || (adjTemp - adjDew <= 0.8 && rh >= 94);
+
+        // Multi-model values
+        const eCloud = isValidNum(mData?.cloud_cover_ecmwf_ifs025?.[i]) ? Math.round(mData.cloud_cover_ecmwf_ifs025[i]) : baseCloud;
+        const iCloud = isValidNum(mData?.cloud_cover_icon_seamless?.[i]) ? Math.round(mData.cloud_cover_icon_seamless[i]) : baseCloud;
+        const gCloud = isValidNum(mData?.cloud_cover_gfs_seamless?.[i]) ? Math.round(mData.cloud_cover_gfs_seamless[i]) : baseCloud;
+
+        const eRain = isValidNum(mData?.precipitation_ecmwf_ifs025?.[i]) ? Number(mData.precipitation_ecmwf_ifs025[i].toFixed(1)) : baseRain;
+        const iRain = isValidNum(mData?.precipitation_icon_seamless?.[i]) ? Number(mData.precipitation_icon_seamless[i].toFixed(1)) : baseRain;
+        const gRain = isValidNum(mData?.precipitation_gfs_seamless?.[i]) ? Number(mData.precipitation_gfs_seamless[i].toFixed(1)) : baseRain;
+
+        const weightedCloud = Math.round(eCloud * wE + iCloud * wI + gCloud * wG);
+        const weightedRain = Number((eRain * wE + iRain * wI + gRain * wG).toFixed(1));
+
+        // Model spread & consensus confidence (0-100%)
+        const cArr = [eCloud, iCloud, gCloud];
+        const cMin = Math.min(...cArr);
+        const cMax = Math.max(...cArr);
+        const cloudSpread = cMax - cMin;
+        const rainSpread = Math.max(eRain, iRain, gRain) - Math.min(eRain, iRain, gRain);
+        const confidence = clamp(Math.round(98 - cloudSpread * 0.55 - Math.min(25, rainSpread * 8)), 25, 98);
+
+        // Effective sky-blocking cloud cover (discount low valley clouds when standing above cloud sea)
+        const upperCloud = Math.max(cMid, Math.round(cHigh * 0.7));
+        const effCloud = aboveCloudSea ? upperCloud : Math.round(weightedCloud * 0.6 + Math.max(cLow, cMid, Math.round(cHigh * 0.7)) * 0.4);
+
+        // Exact Astronomical Sun & Moon Position for this hour in target's local timezone
+        const utcDate = localIsoToUtcDate(iso, utcOffsetSec);
+        const sunPos = SunCalc.getPosition(utcDate, state.location.lat, state.location.lon);
+        const sunAltDeg = Number(((sunPos.altitude * 180) / Math.PI).toFixed(1));
+        const moonPos = SunCalc.getMoonPosition(utcDate, state.location.lat, state.location.lon);
+        const moonAltDeg = Number(((moonPos.altitude * 180) / Math.PI).toFixed(1));
+        const moonIllum = Math.round(SunCalc.getMoonIllumination(utcDate).fraction * 100);
+
+        let skyLightState = 'night';
+        if (sunAltDeg > -6) skyLightState = 'day';
+        else if (sunAltDeg > -12) skyLightState = 'nautical';
+        else if (sunAltDeg > -18) skyLightState = 'astro_twilight';
+
+        // Stargazing score (STRICTLY 0 during daytime)
+        let starScore = 0;
+        if (skyLightState !== 'day') {
+          let score = 100;
+          if (skyLightState === 'nautical') score -= 45;
+          else if (skyLightState === 'astro_twilight') score -= 12;
+
+          score -= effCloud * 0.78;
+          if (inFogZone) score -= 42;
+          if (weightedRain >= 0.2 || rainProb >= 40) score -= Math.min(45, weightedRain * 18 + rainProb * 0.35);
+          if (cape >= 400) score -= Math.min(18, (cape - 300) / 50);
+          if (moonAltDeg > 0) score -= (moonIllum / 100) * 28 * Math.min(1, moonAltDeg / 25);
+          if (wind > 25) score -= Math.min(15, (wind - 25) * 0.5);
+
+          starScore = clamp(Math.round(score), 0, 100);
+        }
+
+        const aqiObj = aqiLookup[iso] || { usAqi: null, pm25: null, pm10: null };
+
+        rows.push({
+          hour: hr,
+          iso,
+          label: `${String(hr).padStart(2, '0')}:00`,
+          temp: adjTemp,
+          feelsLike,
+          ecmwfTemp: eTemp,
+          iconTemp: iTemp,
+          gfsTemp: gTemp,
+          dew: adjDew,
+          rh,
+          cLow,
+          cMid,
+          cHigh,
+          cloud: weightedCloud,
+          effCloud,
+          rain: weightedRain,
+          rainProb,
+          wind,
+          cape,
+          sunshine,
+          radiation,
+          lclAbs,
+          aboveCloudSea,
+          inFogZone,
+          ecmwfCloud: eCloud,
+          iconCloud: iCloud,
+          gfsCloud: gCloud,
+          ecmwfRain: eRain,
+          iconRain: iRain,
+          gfsRain: gRain,
+          cloudMin: cMin,
+          cloudMax: cMax,
+          confidence,
+          sunAltDeg,
+          moonAltDeg,
+          moonIllum,
+          skyLightState,
+          starScore,
+          usAqi: aqiObj.usAqi,
+          pm25: aqiObj.pm25,
+          pm10: aqiObj.pm10
+        });
+      }
+      return rows;
+    }
+
+    function computeNightSummaryMetrics(dayIndex) {
+      const hours = getDayEnrichedHours(dayIndex);
+      const darkHours = hours.filter(h => h.skyLightState === 'night' || h.skyLightState === 'astro_twilight');
+      const target = darkHours.length ? darkHours : hours.filter(h => h.hour >= 19 || h.hour <= 4);
+      const avgStar = target.length ? Math.round(target.reduce((s, h) => s + h.starScore, 0) / target.length) : 0;
+      const avgConf = target.length ? Math.round(target.reduce((s, h) => s + h.confidence, 0) / target.length) : 0;
+      return { avgStar, avgConf };
+    }
+
+    // =========================================================================
+    // 6. BEST DAY OF THE WEEK EVALUATOR (5 CRITERIA + AIR QUALITY)
+    // =========================================================================
+    function evaluateWeeklyBestDay() {
+      const days = state.bestData?.daily?.time || [];
+      const results = days.map((dateStr, dayIndex) => {
+        const hours = getDayEnrichedHours(dayIndex);
+        const daytime = hours.filter(h => h.hour >= 7 && h.hour <= 17);
+        const avg = (arr) => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
+
+        // 1. Trời quang mây (20 pts)
+        const avgCloud = Math.round(avg(daytime.map(h => h.effCloud)));
+        const rainSum = Number(daytime.reduce((s, h) => s + h.rain, 0).toFixed(1));
+        let c1Score = clamp(Math.round(20 - avgCloud * 0.22 - rainSum * 4), 0, 20);
+        const c1Status = avgCloud <= 30 && rainSum < 0.5 ? 'pass' : avgCloud <= 55 && rainSum < 2 ? 'warn' : 'fail';
+
+        // 2. Nhiệt độ 17–25°C (20 pts)
+        const avgTemp = Number(avg(daytime.map(h => h.temp)).toFixed(1));
+        let tempDist = 0;
+        if (avgTemp < 17) tempDist = 17 - avgTemp;
+        else if (avgTemp > 25) tempDist = avgTemp - 25;
+        const c2Score = clamp(Math.round(20 - tempDist * 2.8), 0, 20);
+        const c2Status = tempDist === 0 ? 'pass' : tempDist <= 3 ? 'warn' : 'fail';
+
+        // 3. Gió vừa phải (20 pts, lý tưởng 3–18 km/h)
+        const avgWind = Number(avg(daytime.map(h => h.wind)).toFixed(1));
+        const maxWind = Math.max(...daytime.map(h => h.wind), 0);
+        let c3Score = 20;
+        if (avgWind > 18) c3Score -= (avgWind - 18) * 1.4;
+        if (maxWind > 28) c3Score -= (maxWind - 28) * 0.7;
+        c3Score = clamp(Math.round(c3Score), 0, 20);
+        const c3Status = avgWind <= 18 && maxWind <= 26 ? 'pass' : avgWind <= 26 ? 'warn' : 'fail';
+
+        // 4. Có nắng (20 pts)
+        const sunHours = Number((daytime.reduce((s, h) => s + h.sunshine, 0) / 3600).toFixed(1));
+        const avgRad = Math.round(avg(daytime.map(h => h.radiation)));
+        const c4Score = clamp(Math.round((sunHours / 7.5) * 14 + Math.min(6, avgRad / 60)), 0, 20);
+        const c4Status = sunHours >= 5.5 ? 'pass' : sunHours >= 3 ? 'warn' : 'fail';
+
+        // 5. Không khí an toàn (20 pts, US AQI)
+        const validAqi = daytime.map(h => h.usAqi).filter(isValidNum);
+        const hasAqi = validAqi.length > 0;
+        const avgAqi = hasAqi ? Math.round(avg(validAqi)) : null;
+        let c5Score = 15; // Neutral score if day 6-7 has no AQI forecast yet
+        let c5Status = 'warn';
+        if (hasAqi) {
+          if (avgAqi <= 50) { c5Score = 20; c5Status = 'pass'; }
+          else if (avgAqi <= 80) { c5Score = 16; c5Status = 'pass'; }
+          else if (avgAqi <= 100) { c5Score = 12; c5Status = 'warn'; }
+          else if (avgAqi <= 150) { c5Score = 6; c5Status = 'fail'; }
+          else { c5Score = 2; c5Status = 'fail'; }
+        }
+
+        const criteria = [
+          {
+            key: 'cloud', icon: '☀️', title: 'Trời quang mây',
+            value: `Mây TB ${avgCloud}% • Mưa ${rainSum}mm`,
+            score: c1Score, status: c1Status
+          },
+          {
+            key: 'temp', icon: '🌡️', title: 'Nhiệt độ 17–25°C',
+            value: `TB ban ngày ${avgTemp}°C`,
+            score: c2Score, status: c2Status
+          },
+          {
+            key: 'wind', icon: '💨', title: 'Gió vừa phải',
+            value: `TB ${avgWind} km/h (max ${maxWind})`,
+            score: c3Score, status: c3Status
+          },
+          {
+            key: 'sun', icon: '🌤️', title: 'Có nắng đẹp',
+            value: `${sunHours} giờ nắng • ${avgRad} W/m²`,
+            score: c4Score, status: c4Status
+          },
+          {
+            key: 'aqi', icon: '🍃', title: 'Không khí an toàn',
+            value: hasAqi ? `US AQI ${avgAqi} (${getAqiBadgeInfo(avgAqi).label})` : 'Dự báo AQI 5 ngày',
+            score: c5Score, status: c5Status
+          }
+        ];
+
+        const totalScore = criteria.reduce((s, c) => s + c.score, 0);
+        const passCount = criteria.filter(c => c.status === 'pass').length;
+        return { dayIndex, dateStr, totalScore, passCount, criteria, avgTemp, avgCloud, sunHours, avgAqi };
+      });
+
+      const winner = results.reduce((best, cur) => (cur.totalScore > (best?.totalScore ?? -1) ? cur : best), results[0] || null);
+      return { results, winner };
+    }
+
+    function renderDayStrip() {
+      const days = state.bestData?.daily?.time || [];
+      const pSum = state.bestData?.daily?.precipitation_sum || [];
+      const winIdx = state.weeklyBestEval?.winner?.dayIndex;
+
+      document.getElementById('dayStrip').innerHTML = days.map((d, idx) => {
+        const dayHours = getDayEnrichedHours(idx);
+        const minT = dayHours.length ? Math.round(Math.min(...dayHours.map(h => h.temp))) : 0;
+        const maxT = dayHours.length ? Math.round(Math.max(...dayHours.map(h => h.temp))) : 0;
+        const { avgStar } = computeNightSummaryMetrics(idx);
+        const isSel = idx === state.selectedDayIndex;
+        const isWin = idx === winIdx;
+        const starColor = avgStar >= 75 ? 'text-emerald-400' : avgStar >= 50 ? 'text-amber-300' : 'text-rose-400';
+
+        return `
+          <button data-day-idx="${idx}" class="day-card p-3 rounded-xl border text-left transition ${
+            isSel
+              ? 'bg-cyan-500/15 border-cyan-400 shadow-lg shadow-cyan-500/15'
+              : 'bg-slate-900/80 border-slate-800 hover:border-slate-600'
+          }">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-xs font-bold ${isSel ? 'text-cyan-300' : 'text-white'}">${idx === 0 ? 'Hôm nay' : getViDay(d)}</span>
+              ${isWin ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">🏆 Đẹp nhất</span>' : `<span class="text-[11px] font-mono text-slate-400">${formatDDMM(d)}</span>`}
+            </div>
+            <div class="mt-1.5 flex items-baseline justify-between font-mono text-xs">
+              <span class="text-slate-200 font-semibold">${minT}°–${maxT}°C</span>
+              <span class="text-sky-300 text-[11px]">💧${Number(pSum[idx] ?? 0).toFixed(1)}mm</span>
+            </div>
+            <div class="mt-1 text-[11px] font-mono flex items-center justify-between text-slate-400">
+              <span>Săn sao:</span>
+              <span class="font-bold ${starColor}">${avgStar}/100</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.day-card').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedDayIndex = Number(btn.dataset.dayIdx);
+          renderAll();
+        });
+      });
+
+      // Cập nhật Nhiệt độ hiện tại đúng theo giờ địa phương của điểm đang xem & độ cao đứng
+      const todayHours = getDayEnrichedHours(0);
+      const localHr = getTargetLocalHour(state.bestData?.utc_offset_seconds || 0);
+      const nowRow = todayHours[localHr] || todayHours[0];
+      if (nowRow) {
+        document.getElementById('heroCurrentTemp').textContent = `${nowRow.temp}°C`;
+        document.getElementById('heroFeelsLike').textContent = `Cảm giác: ${nowRow.feelsLike}°C (${nowRow.label})`;
+      }
+
+      const { avgStar, avgConf } = computeNightSummaryMetrics(state.selectedDayIndex);
+      const heroStar = document.getElementById('heroNightScore');
+      heroStar.textContent = `${avgStar}/100`;
+      heroStar.className = `text-lg sm:text-xl font-bold font-mono ${avgStar >= 75 ? 'text-emerald-400' : avgStar >= 50 ? 'text-amber-300' : 'text-rose-400'}`;
+      document.getElementById('heroConsensus').textContent = `${avgConf}%`;
+    }
+
+    function renderBestDaySection() {
+      const ev = state.weeklyBestEval;
+      if (!ev || !ev.winner) return;
+      const win = ev.winner;
+      const cur = ev.results[state.selectedDayIndex] || win;
+
+      document.getElementById('bestDayScoreBadge').textContent = `${win.totalScore}/100 điểm`;
+      document.getElementById('bestDayHeadline').textContent =
+        `🏆 ${getViDay(win.dateStr)}, ngày ${formatDDMM(win.dateStr)} là ngày đẹp nhất tuần tại ${state.location.name} (${win.totalScore}/100 điểm • Đạt ${win.passCount}/5 tiêu chí)`;
+
+      const aqiTxt = isValidNum(win.avgAqi) ? `chỉ số không khí US AQI ~${win.avgAqi} (${getAqiBadgeInfo(win.avgAqi).label})` : 'không khí vùng núi thoáng đãng';
+      document.getElementById('bestDaySummaryText').textContent =
+        `Trong khung ban ngày (07h–17h), nhiệt độ trung bình tại độ cao ${state.userElev}m khoảng ${win.avgTemp}°C, độ phủ mây trung bình ${win.avgCloud}%, có khoảng ${win.sunHours} giờ nắng và ${aqiTxt}.`;
+
+      document.getElementById('criteriaDayLabel').textContent =
+        `Chi tiết 5 tiêu chí — ${getViDay(cur.dateStr)} (${formatDDMM(cur.dateStr)}) • ${cur.totalScore}/100 điểm:`;
+
+      const statusBadge = {
+        pass: '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">✅ Đạt</span>',
+        warn: '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">⚠️ Gần đạt</span>',
+        fail: '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">❌ Chưa đạt</span>'
+      };
+
+      document.getElementById('bestDayCriteriaGrid').innerHTML = cur.criteria.map(c => `
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-1.5">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-xs font-bold text-white">${c.icon} ${c.title}</span>
+            ${statusBadge[c.status]}
+          </div>
+          <div class="text-[11px] text-slate-300">${c.value}</div>
+          <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 pt-1">
+            <span>Điểm tiêu chí</span>
+            <span class="font-bold text-cyan-300">${c.score}/20</span>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('bestDayRankingBar').innerHTML = ev.results.map(r => {
+        const isSel = r.dayIndex === state.selectedDayIndex;
+        const isW = r.dayIndex === win.dayIndex;
+        const barColor = r.totalScore >= 80 ? 'bg-emerald-400' : r.totalScore >= 60 ? 'bg-amber-400' : 'bg-rose-400';
+        return `
+          <button data-rank-day="${r.dayIndex}" class="rank-day-btn p-2 rounded-xl border text-left transition ${
+            isSel ? 'bg-amber-500/15 border-amber-400' : 'bg-slate-900/80 border-slate-800 hover:border-slate-600'
+          }">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="font-bold ${isW ? 'text-amber-300' : 'text-slate-200'}">${isW ? '🏆 ' : ''}${formatDDMM(r.dateStr)}</span>
+              <span class="font-mono font-bold text-white">${r.totalScore}đ</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-slate-800 mt-1.5 overflow-hidden">
+              <div class="h-full rounded-full ${barColor}" style="width:${r.totalScore}%"></div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.rank-day-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedDayIndex = Number(btn.dataset.rankDay);
+          renderAll();
+        });
+      });
+    }
+
+    // =========================================================================
+    // 7. MULTI-MODEL CARDS & 5-TAB INTERACTIVE CHART
+    // =========================================================================
+    function renderModelCards(hours) {
+      const avg = (arr) => Math.round(arr.reduce((a, b) => a + b, 0) / Math.max(1, arr.length));
+      const sum = (arr) => Number(arr.reduce((a, b) => a + b, 0).toFixed(1));
+      const avgConf = avg(hours.map(h => h.confidence));
+
+      document.getElementById('consensusOverallBadge').textContent = `Đồng thuận 24h: ${avgConf}%`;
+      document.getElementById('consensusNoteText').textContent = avgConf >= 80
+        ? 'Cả 3 siêu mô hình (ECMWF, ICON, GFS) có độ đồng thuận rất cao — dự báo đáng tin cậy.'
+        : avgConf >= 60
+          ? 'Các mô hình có sai lệch nhẹ về độ phủ mây cục bộ — nên theo dõi thêm Radar thời gian thực.'
+          : 'Độ bất định khí quyển cao giữa ECMWF, ICON và GFS — địa hình núi dễ phát sinh mây/mưa bất ngờ.';
+
+      const models = [
+        {
+          name: 'ECMWF IFS (Châu Âu)',
+          badge: '9 km • Chuẩn vàng',
+          color: 'text-cyan-300 border-cyan-500/30',
+          cloud: avg(hours.map(h => h.ecmwfCloud)),
+          rain: sum(hours.map(h => h.ecmwfRain)),
+          nightCloud: avg(hours.filter(h => h.hour >= 18 || h.hour <= 5).map(h => h.ecmwfCloud)),
+          tRange: `${Math.round(Math.min(...hours.map(h => h.ecmwfTemp)))}°–${Math.round(Math.max(...hours.map(h => h.ecmwfTemp)))}°`
+        },
+        {
+          name: 'DWD ICON (Đức)',
+          badge: '11 km • Mạnh mây địa hình',
+          color: 'text-violet-300 border-violet-500/30',
+          cloud: avg(hours.map(h => h.iconCloud)),
+          rain: sum(hours.map(h => h.iconRain)),
+          nightCloud: avg(hours.filter(h => h.hour >= 18 || h.hour <= 5).map(h => h.iconCloud)),
+          tRange: `${Math.round(Math.min(...hours.map(h => h.iconTemp)))}°–${Math.round(Math.max(...hours.map(h => h.iconTemp)))}°`
+        },
+        {
+          name: 'NOAA GFS (Mỹ)',
+          badge: '13 km • Tốt đối lưu',
+          color: 'text-amber-300 border-amber-500/30',
+          cloud: avg(hours.map(h => h.gfsCloud)),
+          rain: sum(hours.map(h => h.gfsRain)),
+          nightCloud: avg(hours.filter(h => h.hour >= 18 || h.hour <= 5).map(h => h.gfsCloud)),
+          tRange: `${Math.round(Math.min(...hours.map(h => h.gfsTemp)))}°–${Math.round(Math.max(...hours.map(h => h.gfsTemp)))}°`
+        }
+      ];
+
+      document.getElementById('modelCardsGrid').innerHTML = models.map(m => `
+        <div class="p-3.5 rounded-xl bg-slate-900/90 border ${m.color.split(' ')[1]} space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold ${m.color.split(' ')[0]}">${m.name}</span>
+            <span class="text-[10px] font-mono text-slate-400">${m.badge}</span>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5 text-center font-mono text-xs pt-1">
+            <div class="p-2 rounded-lg bg-slate-950/70">
+              <div class="text-[9px] text-slate-400">Nhiệt độ</div>
+              <div class="font-bold text-amber-200 mt-0.5">${m.tRange}</div>
+            </div>
+            <div class="p-2 rounded-lg bg-slate-950/70">
+              <div class="text-[9px] text-slate-400">Mây 24h</div>
+              <div class="font-bold text-white mt-0.5">${m.cloud}%</div>
+            </div>
+            <div class="p-2 rounded-lg bg-slate-950/70">
+              <div class="text-[9px] text-slate-400">Mây Đêm</div>
+              <div class="font-bold text-cyan-300 mt-0.5">${m.nightCloud}%</div>
+            </div>
+            <div class="p-2 rounded-lg bg-slate-950/70">
+              <div class="text-[9px] text-slate-400">Tổng Mưa</div>
+              <div class="font-bold text-sky-300 mt-0.5">${m.rain}mm</div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderMainChart(hours) {
+      const ctx = document.getElementById('mainChart').getContext('2d');
+      if (state.chartInstance) state.chartInstance.destroy();
+
+      const labels = hours.map(h => h.label);
+      const tab = state.activeChartTab;
+      let datasets = [];
+      let scales = {
+        x: { ticks: { color: '#94a3b8', font: { size: 11 } }, grid: { color: 'rgba(148,163,184,0.08)' } },
+        y: { min: 0, max: 100, ticks: { color: '#94a3b8', font: { size: 11 } }, grid: { color: 'rgba(148,163,184,0.1)' } }
+      };
+
+      if (tab === 'clouds') {
+        datasets = [
+          { label: 'Mây Thấp (%)', data: hours.map(h => h.cLow), borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,0.16)', fill: true, tension: 0.35 },
+          { label: 'Mây Trung (%)', data: hours.map(h => h.cMid), borderColor: '#a78bfa', backgroundColor: 'rgba(167,139,250,0.12)', fill: true, tension: 0.35 },
+          { label: 'Mây Cao (%)', data: hours.map(h => h.cHigh), borderColor: '#f472b6', borderDash: [4, 4], tension: 0.35 },
+          {
+            label: 'Điểm Săn Sao (Ban đêm)',
+            data: hours.map(h => (h.skyLightState === 'day' ? null : h.starScore)),
+            borderColor: '#34d399',
+            borderWidth: 2.5,
+            pointRadius: 3,
+            spanGaps: false,
+            tension: 0.3
+          }
+        ];
+      } else if (tab === 'models') {
+        datasets = [
+          { label: 'ECMWF (%)', data: hours.map(h => h.ecmwfCloud), borderColor: '#22d3ee', borderWidth: 2.2, tension: 0.35 },
+          { label: 'ICON (%)', data: hours.map(h => h.iconCloud), borderColor: '#a78bfa', borderWidth: 2, tension: 0.35 },
+          { label: 'GFS (%)', data: hours.map(h => h.gfsCloud), borderColor: '#fbbf24', borderWidth: 2, tension: 0.35 },
+          { label: 'Độ tin cậy (%)', data: hours.map(h => h.confidence), borderColor: '#34d399', borderDash: [5, 4], tension: 0.3 }
+        ];
+      } else if (tab === 'rain') {
+        datasets = [
+          { type: 'bar', label: 'Lượng mưa (mm/h)', data: hours.map(h => h.rain), backgroundColor: 'rgba(56,189,248,0.6)', yAxisID: 'y' },
+          { type: 'line', label: 'Xác suất mưa (%)', data: hours.map(h => h.rainProb), borderColor: '#22d3ee', tension: 0.3, yAxisID: 'y1' },
+          { type: 'line', label: 'CAPE đối lưu (J/kg)', data: hours.map(h => h.cape), borderColor: '#fb7185', borderDash: [4, 4], tension: 0.3, yAxisID: 'y2' }
+        ];
+        scales = {
+          x: scales.x,
+          y: { beginAtZero: true, position: 'left', title: { display: true, text: 'mm/h', color: '#38bdf8' }, ticks: { color: '#38bdf8' }, grid: { color: 'rgba(148,163,184,0.08)' } },
+          y1: { min: 0, max: 100, position: 'right', title: { display: true, text: '%', color: '#22d3ee' }, ticks: { color: '#22d3ee' }, grid: { drawOnChartArea: false } },
+          y2: { beginAtZero: true, display: false }
+        };
+      } else if (tab === 'temp') {
+        datasets = [
+          { label: 'Nhiệt độ không khí (°C)', data: hours.map(h => h.temp), borderColor: '#fbbf24', borderWidth: 2.2, tension: 0.35, yAxisID: 'y' },
+          { label: 'Cảm giác thực tế (°C)', data: hours.map(h => h.feelsLike), borderColor: '#fb7185', borderDash: [3, 3], borderWidth: 1.8, tension: 0.35, yAxisID: 'y' },
+          { label: 'Điểm sương (°C)', data: hours.map(h => h.dew), borderColor: '#38bdf8', borderDash: [4, 4], tension: 0.35, yAxisID: 'y' },
+          { label: 'Tốc độ gió (km/h)', data: hours.map(h => h.wind), borderColor: '#34d399', tension: 0.35, yAxisID: 'y1' }
+        ];
+        scales = {
+          x: scales.x,
+          y: { position: 'left', title: { display: true, text: '°C', color: '#fbbf24' }, ticks: { color: '#fbbf24' }, grid: { color: 'rgba(148,163,184,0.08)' } },
+          y1: { beginAtZero: true, position: 'right', title: { display: true, text: 'km/h', color: '#34d399' }, ticks: { color: '#34d399' }, grid: { drawOnChartArea: false } }
+        };
+      } else if (tab === 'aqi') {
+        datasets = [
+          { label: 'US AQI', data: hours.map(h => h.usAqi), borderColor: '#34d399', backgroundColor: 'rgba(52,211,153,0.16)', fill: true, tension: 0.35, yAxisID: 'y' },
+          { label: 'Bụi mịn PM2.5 (µg/m³)', data: hours.map(h => h.pm25), borderColor: '#fbbf24', borderWidth: 2, tension: 0.35, yAxisID: 'y1' }
+        ];
+        scales = {
+          x: scales.x,
+          y: { beginAtZero: true, position: 'left', title: { display: true, text: 'US AQI', color: '#34d399' }, ticks: { color: '#34d399' }, grid: { color: 'rgba(148,163,184,0.08)' } },
+          y1: { beginAtZero: true, position: 'right', title: { display: true, text: 'µg/m³', color: '#fbbf24' }, ticks: { color: '#fbbf24' }, grid: { drawOnChartArea: false } }
+        };
+      }
+
+      state.chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { labels: { color: '#cbd5e1', boxWidth: 12, font: { size: 11 } } }
+          },
+          scales
+        }
+      });
+    }
+
+    // =========================================================================
+    // 8. MOUNTAIN CROSS-SECTION & LCL CLOUD SEA VISUALIZER
+    // =========================================================================
+    function renderMountainCrossSection(hours) {
+      const h = hours[state.crossSectionHour] || hours[0];
+      if (!h) return;
+
+      document.getElementById('userElevDisplay').textContent = `${state.userElev} m`;
+      document.getElementById('lclTempDewText').textContent = `${h.temp}°C / ${h.dew}°C`;
+
+      const spread = Number((h.temp - h.dew).toFixed(1));
+      const dewRiskEl = document.getElementById('lclDewRiskText');
+      if (spread <= 1.5) {
+        dewRiskEl.textContent = `Rất cao (Δ${spread}°C) — Cần dây sưởi lens`;
+        dewRiskEl.className = 'font-mono font-bold text-rose-400 mt-0.5';
+      } else if (spread <= 3.5) {
+        dewRiskEl.textContent = `Trung bình (Δ${spread}°C)`;
+        dewRiskEl.className = 'font-mono font-bold text-amber-300 mt-0.5';
+      } else {
+        dewRiskEl.textContent = `Thấp / Khô ráo (Δ${spread}°C)`;
+        dewRiskEl.className = 'font-mono font-bold text-emerald-400 mt-0.5';
+      }
+
+      const badge = document.getElementById('lclVerdictBadge');
+      const desc = document.getElementById('lclCloudSeaText');
+      if (h.aboveCloudSea) {
+        badge.textContent = '☁️✨ Đứng TRÊN biển mây!';
+        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        desc.textContent = `Lúc ${h.label}, mây tầng thấp (${h.cLow}%) tụ quanh trần LCL ~${h.lclAbs}m nằm dưới chân bạn (${state.userElev}m), phía trên quang đãng (mây trung ${h.cMid}%, cao ${h.cHigh}%). Lý tưởng để săn biển mây & ngắm bầu trời!`;
+      } else if (h.inFogZone) {
+        badge.textContent = '🌫️ Trong tầng sương mù';
+        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40';
+        desc.textContent = `Lúc ${h.label}, độ cao ${state.userElev}m nằm sát trần ngưng tụ LCL (${h.lclAbs}m) kết hợp độ ẩm cao (${h.rh}%). Rất dễ gặp mù sương che tầm nhìn — hãy cân nhắc di chuyển cao hơn trần mây hoặc xuống thấp hơn.`;
+      } else {
+        badge.textContent = h.effCloud <= 30 ? '🌌 Trời quang thoáng' : '⛅ Có mây phía trên';
+        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40';
+        desc.textContent = `Lúc ${h.label}, trần mây ngưng tụ LCL ở mức ${h.lclAbs}m. Vị trí ${state.userElev}m không bị mù sương cục bộ; độ phủ mây hiệu dụng ${h.effCloud}%.`;
+      }
+
+      const maxH = Math.max(3200, state.userElev + 500, h.lclAbs + 600);
+      const yOf = (elev) => Math.round(190 - (clamp(elev, 0, maxH) / maxH) * 160);
+      const userY = yOf(state.userElev);
+      const lclY = yOf(h.lclAbs);
+      const cloudH = h.cLow >= 35 ? 24 : 10;
+
+      document.getElementById('mountainSvgContainer').innerHTML = `
+        <svg viewBox="0 0 540 215" class="w-full h-auto block">
+          <defs>
+            <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${h.skyLightState === 'day' ? '#0c4a6e' : '#020617'}" />
+              <stop offset="100%" stop-color="${h.skyLightState === 'day' ? '#1e293b' : '#0f172a'}" />
+            </linearGradient>
+            <linearGradient id="mtnGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#334155" />
+              <stop offset="100%" stop-color="#0f172a" />
+            </linearGradient>
+          </defs>
+          <rect width="540" height="215" rx="10" fill="url(#skyGrad)" />
+          ${h.skyLightState !== 'day' ? '<circle cx="80" cy="26" r="1.5" fill="#e0f2fe"/><circle cx="170" cy="40" r="1.2" fill="#e0f2fe"/><circle cx="340" cy="22" r="1.6" fill="#fde68a"/><circle cx="460" cy="34" r="1.3" fill="#e0f2fe"/>' : ''}
+
+          <!-- Mountain silhouette -->
+          <path d="M0 198 L120 140 L250 42 L390 132 L540 185 L540 215 L0 215 Z" fill="url(#mtnGrad)" stroke="#475569" stroke-width="1.5" />
+
+          <!-- LCL Cloud Layer -->
+          ${h.cLow >= 20 ? `<rect x="0" y="${Math.max(12, lclY - cloudH)}" width="540" height="${cloudH}" fill="rgba(226,232,240,${(0.18 + h.cLow / 180).toFixed(2)})" />` : ''}
+          <line x1="0" y1="${lclY}" x2="540" y2="${lclY}" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="6 4" />
+          <text x="12" y="${Math.max(18, lclY - 6)}" fill="#7dd3fc" font-size="11" font-family="JetBrains Mono">Trần mây LCL: ${h.lclAbs}m (Mây thấp ${h.cLow}%)</text>
+
+          <!-- User Standing Elevation Line & Pin -->
+          <line x1="0" y1="${userY}" x2="540" y2="${userY}" stroke="#34d399" stroke-width="1.5" stroke-dasharray="3 3" />
+          <circle cx="250" cy="${userY}" r="6" fill="#34d399" stroke="#022c22" stroke-width="2" />
+          <rect x="262" y="${Math.max(10, userY - 14)}" width="155" height="22" rx="6" fill="rgba(2,6,23,0.85)" stroke="#34d399" stroke-width="1" />
+          <text x="270" y="${Math.max(25, userY + 1)}" fill="#6ee7b7" font-size="11" font-weight="bold" font-family="JetBrains Mono">Bạn đứng: ${state.userElev}m</text>
+        </svg>
+      `;
+    }
+
+    // =========================================================================
+    // 9. SMART NARRATIVE BLOCKS & 100% MATHEMATICAL ASTRONOMY PANEL
+    // =========================================================================
+    function getMilkyWayInfo(monthNum, lat) {
+      if (monthNum >= 3 && monthNum <= 10) {
+        const peak = monthNum >= 5 && monthNum <= 8 ? 'rất cao & rõ nét từ 21h–03h' : 'xuất hiện đẹp vào nửa cuối đêm hoặc đầu tối';
+        return {
+          main: `Lõi Milky Way quan sát TỐT (${peak})`,
+          sub: `Vĩ độ ${lat.toFixed(1)}° • Hướng Nam – Tây Nam (mùa săn Ngân Hà chính)`
+        };
+      }
+      return {
+        main: 'Mùa đông — Lõi Milky Way chìm thấp, cung Ngân Hà mùa đông vẫn rõ',
+        sub: 'Thích hợp chụp chòm Orion, Pleiades và dải Ngân Hà mảnh hướng Bắc – Tây Bắc'
+      };
+    }
+
+    function getActiveMeteorShower(dateStr) {
+      const [, mStr, dStr] = dateStr.split('-');
+      const m = Number(mStr);
+      const d = Number(dStr);
+      const dayVal = m * 100 + d;
+      const active = METEOR_SHOWERS.find(s => dayVal >= (s.startM * 100 + s.startD) && dayVal <= (s.endM * 100 + s.endD));
+      if (active) {
+        return {
+          main: `☄️ Đang hoạt động: ${active.name} (ZHR ~${active.zhr} sao/giờ)`,
+          sub: `Đỉnh điểm quanh ${active.peak} • Quan sát tốt nhất sau 22:00 đến rạng sáng`
+        };
+      }
+      const next = METEOR_SHOWERS.find(s => (s.startM * 100 + s.startD) > dayVal) || METEOR_SHOWERS[0];
+      return {
+        main: `Không có trận lớn hôm nay (sao băng lẻ 5–10 vệt/giờ)`,
+        sub: `Trận lớn tiếp theo: ${next.name} (đỉnh ${next.peak}, ZHR ~${next.zhr})`
+      };
+    }
+
+    function renderNarrativeAndAstronomy(hours, dayIndex) {
+      const b = state.bestData;
+      const dateStr = b.daily.time[dayIndex];
+      const utcOffsetSec = b.utc_offset_seconds || 0;
+
+      // Group consecutive hours with similar regime
+      const classify = (h) => {
+        if (h.rain >= 1.5 || (h.rain >= 0.5 && h.cape >= 500)) return 'heavy_rain';
+        if (h.rain >= 0.2 || h.rainProb >= 50) return 'rain';
+        if (h.aboveCloudSea) return 'cloud_sea';
+        if (h.inFogZone) return 'fog';
+        if (h.effCloud <= 25) return h.skyLightState === 'day' ? 'clear_day' : 'clear_night';
+        if (h.effCloud <= 60) return 'partly';
+        return 'cloudy';
+      };
+
+      const blocks = [];
+      hours.forEach(h => {
+        const type = classify(h);
+        const last = blocks[blocks.length - 1];
+        if (last && last.type === type) {
+          last.endHour = h.hour;
+          last.items.push(h);
+        } else {
+          blocks.push({ type, startHour: h.hour, endHour: h.hour, items: [h] });
+        }
+      });
+
+      const metaMap = {
+        heavy_rain: { icon: '⛈️', title: 'Mưa lớn / Dông đối lưu', cls: 'border-rose-500/40 bg-rose-500/10 text-rose-200' },
+        rain: { icon: '🌧️', title: 'Có mưa rào / Mưa nhẹ', cls: 'border-sky-500/35 bg-sky-500/10 text-sky-200' },
+        cloud_sea: { icon: '☁️✨', title: 'Đứng trên biển mây — Phía trên quang', cls: 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200' },
+        fog: { icon: '🌫️', title: 'Sương mù ẩm bao phủ', cls: 'border-amber-500/35 bg-amber-500/10 text-amber-200' },
+        clear_day: { icon: '☀️', title: 'Trời quang nắng đẹp', cls: 'border-amber-400/30 bg-amber-500/5 text-amber-100' },
+        clear_night: { icon: '🌌', title: 'Đêm quang mây — Lý tưởng săn sao', cls: 'border-cyan-500/35 bg-cyan-500/10 text-cyan-200' },
+        partly: { icon: '⛅', title: 'Mây rải rác xen kẽ', cls: 'border-slate-700 bg-slate-900/80 text-slate-200' },
+        cloudy: { icon: '☁️', title: 'Nhiều mây che phủ', cls: 'border-slate-700 bg-slate-900/90 text-slate-300' }
+      };
+
+      document.getElementById('narrativeBlocks').innerHTML = blocks.map(bl => {
+        const m = metaMap[bl.type];
+        const avgCloud = Math.round(bl.items.reduce((s, x) => s + x.effCloud, 0) / bl.items.length);
+        const maxRain = Math.max(...bl.items.map(x => x.rain));
+        const maxProb = Math.max(...bl.items.map(x => x.rainProb));
+        const minT = Math.min(...bl.items.map(x => x.temp));
+        const maxT = Math.max(...bl.items.map(x => x.temp));
+        const range = `${String(bl.startHour).padStart(2, '0')}h–${String(bl.endHour + 1).padStart(2, '0')}h`;
+        return `
+          <div class="p-3 rounded-xl border ${m.cls} flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div>
+              <span class="font-mono font-bold mr-2">${range}</span>
+              <span class="font-bold">${m.icon} ${m.title}</span>
+            </div>
+            <div class="font-mono text-[11px] opacity-90">
+              Mây ${avgCloud}% • Mưa ${maxProb}%${maxRain > 0 ? ` (${maxRain}mm/h)` : ''} • ${minT}°–${maxT}°C
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Night highlight verdict
+      const darkHours = hours.filter(h => h.skyLightState === 'night' || h.skyLightState === 'astro_twilight');
+      const goodStarHours = darkHours.filter(h => h.starScore >= 70);
+      const nightRain = darkHours.find(h => h.rain >= 0.3 || h.rainProb >= 55);
+      const { avgStar, avgConf } = computeNightSummaryMetrics(dayIndex);
+
+      let highlight = '';
+      if (goodStarHours.length >= 3) {
+        const firstH = goodStarHours[0].label;
+        const lastH = `${String((goodStarHours[goodStarHours.length - 1].hour + 1) % 24).padStart(2, '0')}:00`;
+        highlight = `Đêm ${formatDDMM(dateStr)} có cửa sổ săn sao đẹp nhất từ ${firstH} đến ${lastH} (điểm trung bình ${avgStar}/100, đồng thuận 3 mô hình ${avgConf}%).`;
+      } else if (avgStar >= 45) {
+        highlight = `Đêm ${formatDDMM(dateStr)} mây biến đổi từng lúc (điểm săn sao ${avgStar}/100, đồng thuận ${avgConf}%) — vẫn có cơ hội bắt sao qua các khoảng hở mây.`;
+      } else {
+        highlight = `Đêm ${formatDDMM(dateStr)} nhiều mây hoặc có ẩm/mưa cao (điểm săn sao ${avgStar}/100) — không thuận lợi chụp Milky Way.`;
+      }
+      if (nightRain) {
+        highlight += ` ⚠️ Lưu ý khả năng mưa quanh ${nightRain.label} (~${nightRain.rain}mm/h, xác suất ${nightRain.rainProb}%).`;
+      }
+      document.getElementById('nightHighlightText').textContent = highlight;
+
+      // Exact SunCalc Astronomy panel in target local timezone
+      const noonUtc = localIsoToUtcDate(`${dateStr}T12:00`, utcOffsetSec);
+      const sunTimes = SunCalc.getTimes(noonUtc, state.location.lat, state.location.lon);
+      const nightStart = formatLocalTime(sunTimes.night, utcOffsetSec);
+      const nightEnd = formatLocalTime(sunTimes.nightEnd, utcOffsetSec);
+      const sunset = formatLocalTime(sunTimes.sunset, utcOffsetSec);
+      const sunrise = formatLocalTime(sunTimes.sunrise, utcOffsetSec);
+
+      document.getElementById('astroDarknessMain').textContent = `${nightStart} → ${nightEnd} (hôm sau)`;
+      document.getElementById('astroDarknessSub').textContent = `Hoàng hôn: ${sunset} • Bình minh: ${sunrise}`;
+
+      const eveningUtc = localIsoToUtcDate(`${dateStr}T21:00`, utcOffsetSec);
+      const moonIllumObj = SunCalc.getMoonIllumination(eveningUtc);
+      const moonPct = Math.round(moonIllumObj.fraction * 100);
+      const moonTimes = SunCalc.getMoonTimes(noonUtc, state.location.lat, state.location.lon);
+      const phaseNames = ['Trăng non (Tuyệt đẹp săn sao)', 'Trăng lưỡi liềm đầu tháng', 'Bán nguyệt đầu tháng', 'Trăng khuyết đầu tháng', 'Trăng tròn (Rất sáng)', 'Trăng khuyết cuối tháng', 'Bán nguyệt cuối tháng', 'Trăng lưỡi liềm cuối tháng'];
+      const phaseLabel = phaseNames[Math.round(moonIllumObj.phase * 8) % 8];
+
+      document.getElementById('moonPhaseMain').textContent = `${moonPct}% — ${phaseLabel}`;
+      document.getElementById('moonPhaseSub').textContent =
+        `Mọc: ${moonTimes.rise ? formatLocalTime(moonTimes.rise, utcOffsetSec) : '--:--'} • Lặn: ${moonTimes.set ? formatLocalTime(moonTimes.set, utcOffsetSec) : '--:--'}`;
+
+      const mw = getMilkyWayInfo(Number(dateStr.split('-')[1]), state.location.lat);
+      document.getElementById('milkyWayMain').textContent = mw.main;
+      document.getElementById('milkyWaySub').textContent = mw.sub;
+
+      const met = getActiveMeteorShower(dateStr);
+      document.getElementById('meteorShowerMain').textContent = met.main;
+      document.getElementById('meteorShowerSub').textContent = met.sub;
+    }
+
+    // =========================================================================
+    // 10. HOURLY 1-HOUR SLOTS & 24H TELEMETRY TABLE
+    // =========================================================================
+    function describeHourlyWeatherStatus(h) {
+      const isDay = h.skyLightState === 'day';
+      const slotRange = `${String(h.hour).padStart(2, '0')}h–${String(h.hour + 1).padStart(2, '0')}h`;
+
+      if (h.rain >= 2.0 || (h.rain >= 0.8 && h.cape >= 500)) {
+        return {
+          slotRange,
+          icon: '⛈️',
+          label: `Mưa lớn (${h.rainProb}%)`,
+          sub: `~${h.rain}mm/h • Mây ${h.cloud}%`,
+          cardCls: 'border-rose-500/40 bg-rose-500/10 hover:border-rose-400',
+          textCls: 'text-rose-300'
+        };
+      }
+      if (h.rain >= 0.2 || h.rainProb >= 45) {
+        return {
+          slotRange,
+          icon: '🌧️',
+          label: `Mưa ${h.rainProb}%`,
+          sub: `${h.rain > 0 ? `~${h.rain}mm/h • ` : ''}Mây ${h.cloud}%`,
+          cardCls: 'border-sky-500/40 bg-sky-500/10 hover:border-sky-400',
+          textCls: 'text-sky-300'
+        };
+      }
+      if (h.rainProb >= 25) {
+        return {
+          slotRange,
+          icon: '🌦️',
+          label: `Có thể mưa nhẹ (${h.rainProb}%)`,
+          sub: `Mây ${h.cloud}% • Gió ${h.wind}km/h`,
+          cardCls: 'border-sky-500/25 bg-slate-900/90 hover:border-sky-400/60',
+          textCls: 'text-sky-200'
+        };
+      }
+      if (h.aboveCloudSea) {
+        return {
+          slotRange,
+          icon: isDay ? '☁️☀️' : '☁️✨',
+          label: 'Trên biển mây • Trời quang',
+          sub: `Mây thấp ${h.cLow}% • Mưa ${h.rainProb}%`,
+          cardCls: 'border-emerald-500/35 bg-emerald-500/10 hover:border-emerald-400',
+          textCls: 'text-emerald-300'
+        };
+      }
+      if (h.inFogZone) {
+        return {
+          slotRange,
+          icon: '🌫️',
+          label: 'Sương mù bao phủ',
+          sub: `Ẩm ${h.rh}% • Mưa ${h.rainProb}%`,
+          cardCls: 'border-amber-500/35 bg-amber-500/10 hover:border-amber-400',
+          textCls: 'text-amber-300'
+        };
+      }
+      if (h.effCloud <= 20) {
+        return {
+          slotRange,
+          icon: isDay ? '☀️' : '🌌',
+          label: 'Trời quang mây',
+          sub: `Mây ${h.effCloud}% • Mưa ${h.rainProb}%`,
+          cardCls: isDay
+            ? 'border-amber-400/30 bg-amber-500/5 hover:border-amber-400/60'
+            : 'border-cyan-500/30 bg-cyan-500/10 hover:border-cyan-400',
+          textCls: isDay ? 'text-amber-200' : 'text-cyan-300'
+        };
+      }
+      if (h.effCloud <= 45) {
+        return {
+          slotRange,
+          icon: isDay ? '🌤️' : '🌙',
+          label: 'Trời ít mây',
+          sub: `Mây ${h.effCloud}% • Mưa ${h.rainProb}%`,
+          cardCls: 'border-slate-700/80 bg-slate-900/85 hover:border-slate-500',
+          textCls: 'text-slate-200'
+        };
+      }
+      if (h.effCloud <= 75) {
+        return {
+          slotRange,
+          icon: '⛅',
+          label: 'Trời có mây',
+          sub: `Mây ${h.effCloud}% • Mưa ${h.rainProb}%`,
+          cardCls: 'border-slate-700 bg-slate-900/85 hover:border-slate-500',
+          textCls: 'text-slate-200'
+        };
+      }
+      return {
+        slotRange,
+        icon: '☁️',
+        label: 'Trời nhiều mây',
+        sub: `Mây ${h.effCloud}% • Mưa ${h.rainProb}%`,
+        cardCls: 'border-slate-700 bg-slate-900/95 hover:border-slate-500',
+        textCls: 'text-slate-300'
+      };
+    }
+
+    function renderHourlySlots(hours) {
+      const dateStr = state.bestData.daily.time[state.selectedDayIndex];
+      const badge = document.getElementById('hourlySlotsDateBadge');
+      if (badge) {
+        badge.textContent = `${getViDay(dateStr)}, ${formatDDMM(dateStr)} • ${state.userElev}m`;
+      }
+
+      const filtered = hours.filter(h => {
+        if (state.hourlySlotFilter === 'morning') return h.hour >= 6 && h.hour < 12;
+        if (state.hourlySlotFilter === 'afternoon') return h.hour >= 12 && h.hour < 18;
+        if (state.hourlySlotFilter === 'night') return h.hour >= 18 || h.hour < 6;
+        return true;
+      });
+      const nowHour = getTargetLocalHour(state.bestData?.utc_offset_seconds || 0);
+      const grid = document.getElementById('hourlySlotsGrid');
+      if (!grid) return;
+
+      grid.innerHTML = filtered.map(h => {
+        const info = describeHourlyWeatherStatus(h);
+        const isCurrent = state.selectedDayIndex === 0 && h.hour === nowHour;
+        const showFeels = Math.abs(h.feelsLike - h.temp) >= 1.5;
+        return `
+          <button data-slot-hour="${h.hour}" class="hourly-slot-card p-3 rounded-xl border text-left transition flex flex-col justify-between gap-2 ${info.cardCls} ${isCurrent ? 'ring-1 ring-cyan-400' : ''}">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="font-mono text-xs font-bold text-white">${info.slotRange}</span>
+                ${isCurrent ? '<span class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-[9px] font-semibold">Hiện tại</span>' : ''}
+              </div>
+              <div class="text-right">
+                <span class="font-mono text-sm font-extrabold text-amber-200">${h.temp}°C</span>
+                ${showFeels ? `<div class="font-mono text-[9px] text-rose-300/90">Cảm giác ${h.feelsLike}°</div>` : ''}
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <span class="text-lg leading-none">${info.icon}</span>
+              <span class="text-xs font-bold ${info.textCls} leading-snug">${info.label}</span>
+            </div>
+
+            <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 pt-1.5 border-t border-white/5">
+              <span>${info.sub}</span>
+              <span>💨${h.wind}km/h</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      // Bấm vào khung giờ để xem luôn mặt cắt địa hình & biển mây của giờ đó
+      grid.querySelectorAll('.hourly-slot-card').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const hVal = Number(btn.dataset.slotHour);
+          state.crossSectionHour = hVal;
+          const sel = document.getElementById('crossSectionHour');
+          if (sel) sel.value = String(hVal);
+          renderMountainCrossSection(hours);
+          showBanner(`Đã đồng bộ khung giờ ${String(hVal).padStart(2, '0')}h–${String(hVal + 1).padStart(2, '0')}h lên Mặt cắt địa hình & Biển mây.`, 'info');
+        });
+      });
+    }
+
+    function renderHourlyTable(hours) {
+      const dateStr = state.bestData.daily.time[state.selectedDayIndex];
+      document.getElementById('tableDateBadge').textContent = `${getViDay(dateStr)}, ${formatDDMM(dateStr)} • Độ cao ${state.userElev}m`;
+
+      document.getElementById('hourlyTableBody').innerHTML = hours.map(h => {
+        const isDay = h.skyLightState === 'day';
+        const isTwilight = h.skyLightState === 'nautical' || h.skyLightState === 'astro_twilight';
+        const isNight = h.skyLightState === 'night';
+        const info = describeHourlyWeatherStatus(h);
+        const aqiInfo = getAqiBadgeInfo(h.usAqi);
+        const starCls = h.starScore >= 75 ? 'text-emerald-400' : h.starScore >= 50 ? 'text-amber-300' : 'text-rose-400';
+
+        let starCellHtml = `<span class="font-bold ${starCls}">${h.starScore}/100</span>`;
+        if (isDay) {
+          starCellHtml = `<span class="px-2 py-0.5 rounded-md bg-slate-800/80 text-slate-400 text-[10px] font-sans">☀️ Ban ngày</span>`;
+        } else if (h.skyLightState === 'nautical') {
+          starCellHtml = `<span class="text-amber-300 font-bold">${h.starScore}/100</span> <span class="text-[9px] text-slate-400 font-sans">Chạng vạng</span>`;
+        }
+
+        return `
+          <tr class="${isNight ? 'bg-indigo-950/25' : isTwilight ? 'bg-slate-900/40' : ''} hover:bg-slate-800/40 transition">
+            <td class="py-2 px-2.5 font-bold ${isNight ? 'text-cyan-300' : isTwilight ? 'text-amber-300' : 'text-slate-200'} whitespace-nowrap">${info.slotRange}</td>
+            <td class="py-2 px-2.5 whitespace-nowrap font-sans">
+              <span class="mr-1">${info.icon}</span><span class="font-semibold ${info.textCls}">${info.label}</span>
+            </td>
+            <td class="py-2 px-2.5 whitespace-nowrap">
+              <span class="text-sky-300">${h.cLow}%</span> /
+              <span class="text-violet-300">${h.cMid}%</span> /
+              <span class="text-pink-300">${h.cHigh}%</span>
+              ${h.aboveCloudSea ? '<span class="ml-1 px-1 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9px]">Biển mây</span>' : ''}
+            </td>
+            <td class="py-2 px-2.5 whitespace-nowrap">
+              <span class="${h.rain > 0 ? 'text-sky-300 font-bold' : 'text-slate-400'}">${h.rain}mm (${h.rainProb}%)</span>
+              ${h.cape >= 300 ? `<span class="ml-1 text-rose-400 text-[10px]">⚡${h.cape}</span>` : ''}
+            </td>
+            <td class="py-2 px-2.5 whitespace-nowrap text-slate-200">
+              ${h.temp}° / <span class="text-sky-300">${h.dew}°</span> / <span class="text-emerald-300">${h.wind}km/h</span>
+            </td>
+            <td class="py-2 px-2.5 whitespace-nowrap ${h.inFogZone ? 'text-amber-300 font-bold' : 'text-slate-300'}">${h.lclAbs}m</td>
+            <td class="py-2 px-2.5 whitespace-nowrap">
+              ${isValidNum(h.usAqi)
+                ? `<span class="px-1.5 py-0.5 rounded border text-[10px] ${aqiInfo.cls}">AQI ${h.usAqi}</span> <span class="text-slate-400 text-[10px]">${h.pm25 ?? '--'}µg</span>`
+                : '<span class="text-slate-500 text-[10px]">N/A</span>'}
+            </td>
+            <td class="py-2 px-2.5 whitespace-nowrap text-cyan-300">${h.confidence}%</td>
+            <td class="py-2 px-2.5 text-right whitespace-nowrap">${starCellHtml}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      if (!state.bestData) return;
+      state.weeklyBestEval = evaluateWeeklyBestDay();
+      const hours = getDayEnrichedHours(state.selectedDayIndex);
+      renderDayStrip();
+      renderHourlySlots(hours);
+      renderBestDaySection();
+      renderModelCards(hours);
+      renderMainChart(hours);
+      renderMountainCrossSection(hours);
+      renderNarrativeAndAstronomy(hours, state.selectedDayIndex);
+      renderHourlyTable(hours);
+    }
+
+    // =========================================================================
+    // 11. LEAFLET MAP, RAINVIEWER LIVE RADAR & NOWCASTING PUSH ALERTS
+    // =========================================================================
+    function initMap() {
+      if (state.map) return;
+      state.map = L.map('radarMap', { zoomControl: true }).setView([state.location.lat, state.location.lon], 9);
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        maxZoom: 18
+      }).addTo(state.map);
+
+      state.marker = L.marker([state.location.lat, state.location.lon]).addTo(state.map);
+      state.circle15 = L.circle([state.location.lat, state.location.lon], {
+        radius: 15000, color: '#22d3ee', weight: 1.3, dashArray: '5 5', fillColor: '#22d3ee', fillOpacity: 0.05
+      }).addTo(state.map);
+      state.circle30 = L.circle([state.location.lat, state.location.lon], {
+        radius: 30000, color: '#818cf8', weight: 1.1, dashArray: '6 6', fillOpacity: 0
+      }).addTo(state.map);
+
+      state.map.on('click', async (e) => {
+        const lat = Number(e.latlng.lat.toFixed(4));
+        const lon = Number(e.latlng.lng.toFixed(4));
+        let label = `Điểm chọn (${lat}°, ${lon}°)`;
+        try {
+          if (navigator.onLine) {
+            const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=vi`);
+            if (res.ok) {
+              const j = await res.json();
+              const a = j.address || {};
+              const parts = [a.village || a.town || a.city || a.county, a.state || a.country].filter(Boolean);
+              if (parts.length) label = parts.slice(0, 2).join(', ');
+            }
+          }
+        } catch (_) {}
+        selectLocation({ name: label, lat, lon }, false);
+      });
+
+      loadRadarFrames();
+    }
+
+    function updateMapLocation(lat, lon, label) {
+      if (!state.map) return;
+      state.map.setView([lat, lon], Math.max(state.map.getZoom(), 9));
+      state.marker.setLatLng([lat, lon]).bindPopup(`<strong>${label}</strong><br/>${lat.toFixed(4)}, ${lon.toFixed(4)}`);
+      state.circle15.setLatLng([lat, lon]);
+      state.circle30.setLatLng([lat, lon]);
+    }
+
+    async function loadRadarFrames() {
+      try {
+        if (!navigator.onLine) {
+          setPillStatus('pillRadar', 'Radar', false);
+          return;
+        }
+        const res = await fetch('https://api.rainviewer.com/public/weather-maps.json');
+        if (!res.ok) throw new Error('Radar API error');
+        const data = await res.json();
+        state.radarHost = data.host || 'https://tilecache.rainviewer.com';
+        const past = (data.radar && data.radar.past) ? data.radar.past : [];
+        const nowcast = (data.radar && data.radar.nowcast) ? data.radar.nowcast : [];
+        state.radarFrames = [...past, ...nowcast];
+
+        Object.values(state.radarLayers).forEach(layer => state.map.removeLayer(layer));
+        state.radarLayers = {};
+
+        const scrubber = document.getElementById('radarScrubber');
+        scrubber.max = Math.max(0, state.radarFrames.length - 1);
+        state.radarCurrentIndex = Math.max(0, past.length - 1);
+        scrubber.value = state.radarCurrentIndex;
+
+        setPillStatus('pillRadar', 'Radar', state.radarFrames.length > 0);
+        showRadarFrame(state.radarCurrentIndex);
+      } catch (err) {
+        console.warn('Radar error:', err);
+        setPillStatus('pillRadar', 'Radar', false);
+        document.getElementById('radarTimeLabel').textContent = 'Radar tạm gián đoạn';
+      }
+    }
+
+    function showRadarFrame(idx) {
+      if (!state.radarFrames.length || !state.map) return;
+      state.radarCurrentIndex = clamp(idx, 0, state.radarFrames.length - 1);
+      document.getElementById('radarScrubber').value = state.radarCurrentIndex;
+
+      Object.values(state.radarLayers).forEach(l => {
+        if (state.map.hasLayer(l)) state.map.removeLayer(l);
+      });
+
+      const frame = state.radarFrames[state.radarCurrentIndex];
+      const dt = new Date(frame.time * 1000);
+      const isFuture = frame.time * 1000 > Date.now() + 60000;
+      document.getElementById('radarTimeLabel').textContent =
+        `${isFuture ? 'Dự báo Nowcast' : 'Ảnh Radar'} • ${dt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`;
+
+      if (!state.radarVisible) return;
+      if (!state.radarLayers[frame.path]) {
+        state.radarLayers[frame.path] = L.tileLayer(
+          `${state.radarHost}${frame.path}/256/{z}/{x}/{y}/2/1_1.png`,
+          { opacity: 0.65, zIndex: 20 }
+        );
+      }
+      state.radarLayers[frame.path].addTo(state.map);
+    }
+
+    function toggleRadarPlayback() {
+      const btn = document.getElementById('radarPlayBtn');
+      if (state.radarPlaying) {
+        clearInterval(state.radarTimer);
+        state.radarPlaying = false;
+        btn.textContent = '▶ Chạy Radar';
+      } else {
+        if (!state.radarFrames.length) return;
+        state.radarPlaying = true;
+        btn.textContent = '⏸ Tạm dừng';
+        state.radarTimer = setInterval(() => {
+          const next = (state.radarCurrentIndex + 1) % state.radarFrames.length;
+          showRadarFrame(next);
+        }, 700);
+      }
+    }
+
+    function pushAlert(title, detail, level = 'info', notifyBrowser = false) {
+      const item = {
+        title,
+        detail,
+        level,
+        time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+      };
+      state.alerts.unshift(item);
+      if (state.alerts.length > 10) state.alerts.pop();
+      renderAlertsFeed();
+
+      if (notifyBrowser) {
+        playAlertBeep(level);
+        if ('Notification' in window && Notification.permission === 'granted') {
+          try { new Notification(title, { body: detail }); } catch (_) {}
+        }
+      }
+    }
+
+    function renderAlertsFeed() {
+      const feed = document.getElementById('alertsFeed');
+      if (!feed) return;
+      if (!state.alerts.length) {
+        feed.innerHTML = `<div class="text-xs text-slate-400 p-3 rounded-xl bg-slate-900/70 border border-slate-800">Chưa có cảnh báo bất thường.</div>`;
+        return;
+      }
+      const clsMap = {
+        warn: 'border-rose-500/35 bg-rose-500/10 text-rose-200',
+        good: 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200',
+        info: 'border-cyan-500/30 bg-cyan-500/10 text-cyan-200'
+      };
+      feed.innerHTML = state.alerts.map(a => `
+        <div class="p-2.5 rounded-xl border text-xs ${clsMap[a.level] || clsMap.info}">
+          <div class="flex items-center justify-between gap-2 font-bold">
+            <span>${a.title}</span>
+            <span class="font-mono text-[10px] opacity-80">${a.time}</span>
+          </div>
+          <div class="text-[11px] opacity-90 mt-0.5 leading-snug">${a.detail}</div>
+        </div>
+      `).join('');
+    }
+
+    function runNowcastScan(notifyUser = true) {
+      if (!state.bestData) return;
+      const todayHours = getDayEnrichedHours(0);
+      const nowH = getTargetLocalHour(state.bestData?.utc_offset_seconds || 0);
+      const next3 = todayHours.filter(h => h.hour >= nowH && h.hour <= nowH + 3);
+      const heavyRain = next3.find(h => h.rain >= 0.8 || h.rainProb >= 70);
+      const goldenNight = todayHours.find(h => (h.skyLightState === 'night' || h.skyLightState === 'astro_twilight') && h.starScore >= 80);
+
+      if (heavyRain) {
+        pushAlert(
+          `⚠️ Cảnh báo mưa áp sát ${state.location.name}`,
+          `Dự kiến có mưa quanh ${heavyRain.label} (~${heavyRain.rain} mm/h, xác suất ${heavyRain.rainProb}%, CAPE ${heavyRain.cape}). Chuẩn bị áo mưa & bọc thiết bị!`,
+          'warn',
+          notifyUser
+        );
+      } else if (goldenNight) {
+        pushAlert(
+          `✨ Khung giờ vàng săn sao tại ${state.location.name}`,
+          `Đêm nay lúc ${goldenNight.label} đạt ${goldenNight.starScore}/100 điểm săn sao (mây hiệu dụng ${goldenNight.effCloud}%, đồng thuận ${goldenNight.confidence}%).`,
+          'good',
+          notifyUser
+        );
+      } else {
+        pushAlert(
+          `📡 Quét Nowcast hoàn tất — ${state.location.name}`,
+          `Không phát hiện ổ mưa lớn trong 3 giờ tới. Mây hiện tại ${todayHours[nowH]?.cloud ?? '--'}%, nhiệt độ ${todayHours[nowH]?.temp ?? '--'}°C.`,
+          'info',
+          notifyUser
+        );
+      }
+    }
+
+    // =========================================================================
+    // 12. SEARCH AUTOCOMPLETE, GPS, FAVORITES, SHARE & PNG POSTER GENERATOR
+    // =========================================================================
+    async function performSearch(query) {
+      const box = document.getElementById('searchResults');
+      if (!query || query.trim().length < 2) {
+        box.classList.add('hidden');
+        return;
+      }
+      if (!navigator.onLine) {
+        showBanner('Đang Offline — hãy chọn từ danh sách ⭐ Địa điểm đã lưu.', 'warn');
+        return;
+      }
+      try {
+        const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query.trim())}&count=6&language=vi&format=json`);
+        if (!res.ok) throw new Error('Geocoding failed');
+        const data = await res.json();
+        const items = data.results || [];
+        if (!items.length) {
+          box.innerHTML = `<div class="p-3 text-xs text-slate-400">Không tìm thấy địa điểm "${query}". Thử gõ không dấu hoặc bấm thẳng lên bản đồ.</div>`;
+          box.classList.remove('hidden');
+          return;
+        }
+        box.innerHTML = items.map(it => {
+          const fullName = [it.name, it.admin1, it.country].filter(Boolean).join(', ');
+          return `
+            <button data-lat="${it.latitude}" data-lon="${it.longitude}" data-name="${fullName.replace(/"/g, '&quot;')}"
+              class="search-item w-full text-left px-3.5 py-2.5 hover:bg-slate-700/70 border-b border-slate-700/50 last:border-0 transition flex items-center justify-between gap-2 text-xs">
+              <div>
+                <div class="font-semibold text-white">${it.name}</div>
+                <div class="text-[11px] text-slate-400">${[it.admin1, it.country].filter(Boolean).join(', ')}</div>
+              </div>
+              <span class="font-mono text-[10px] text-cyan-300 shrink-0">${it.latitude.toFixed(2)}, ${it.longitude.toFixed(2)}</span>
+            </button>
+          `;
+        }).join('');
+        box.classList.remove('hidden');
+
+        box.querySelectorAll('.search-item').forEach(btn => {
+          btn.addEventListener('click', () => {
+            box.classList.add('hidden');
+            document.getElementById('searchInput').value = '';
+            selectLocation({
+              name: btn.dataset.name,
+              lat: Number(btn.dataset.lat),
+              lon: Number(btn.dataset.lon)
+            });
+          });
+        });
+      } catch (err) {
+        console.warn(err);
+      }
+    }
+
+    function locateUserGps() {
+      if (!navigator.geolocation) {
+        showBanner('Trình duyệt của bạn không hỗ trợ định vị GPS.', 'warn');
+        return;
+      }
+      showBanner('Đang lấy tọa độ GPS hiện tại của bạn...', 'info');
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const lat = Number(pos.coords.latitude.toFixed(4));
+          const lon = Number(pos.coords.longitude.toFixed(4));
+          let label = `Vị trí của bạn (${lat}°, ${lon}°)`;
+          try {
+            if (navigator.onLine) {
+              const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=vi`);
+              if (res.ok) {
+                const j = await res.json();
+                const a = j.address || {};
+                const parts = [a.suburb || a.town || a.city || a.county, a.state || a.country].filter(Boolean);
+                if (parts.length) label = `📍 ${parts.slice(0, 2).join(', ')}`;
+              }
+            }
+          } catch (_) {}
+          selectLocation({ name: label, lat, lon });
+          showBanner(`Đã định vị thành công: ${label}`, 'success');
+        },
+        () => {
+          showBanner('Không thể lấy GPS (vui lòng cấp quyền vị trí cho trình duyệt).', 'warn');
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    function isCurrentLocationFavorite() {
+      const k = locCacheKey(state.location.lat, state.location.lon);
+      return state.favorites.some(f => locCacheKey(f.lat, f.lon) === k);
+    }
+
+    function updateFavoriteButtonState() {
+      const isFav = isCurrentLocationFavorite();
+      const icon = document.getElementById('favStarIcon');
+      const txt = document.getElementById('favStarText');
+      const btn = document.getElementById('toggleFavoriteBtn');
+      if (!icon || !txt || !btn) return;
+      if (isFav) {
+        icon.textContent = '★';
+        txt.textContent = 'Đã lưu';
+        btn.className = 'px-2.5 py-1 rounded-xl text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40 transition flex items-center gap-1';
+      } else {
+        icon.textContent = '☆';
+        txt.textContent = 'Lưu điểm này';
+        btn.className = 'px-2.5 py-1 rounded-xl text-xs font-semibold bg-slate-800/90 hover:bg-amber-500/20 text-slate-200 hover:text-amber-300 border border-slate-700 transition flex items-center gap-1';
+      }
+    }
+
+    function toggleCurrentFavorite() {
+      const k = locCacheKey(state.location.lat, state.location.lon);
+      const idx = state.favorites.findIndex(f => locCacheKey(f.lat, f.lon) === k);
+      if (idx >= 0) {
+        state.favorites.splice(idx, 1);
+        showBanner(`Đã bỏ lưu "${state.location.name}".`, 'info');
+      } else {
+        state.favorites.unshift({
+          name: state.location.name,
+          lat: state.location.lat,
+          lon: state.location.lon,
+          userElev: state.userElev,
+          addedAt: Date.now()
+        });
+        showBanner(`Đã lưu "${state.location.name}" (độ cao ${state.userElev}m) vào danh sách Yêu thích & Offline!`, 'success');
+      }
+      persistFavorites();
+      updateFavoriteButtonState();
+    }
+
+    function renderFavoritesUI() {
+      const count = state.favorites.length;
+      const dCount = document.getElementById('favCountDesktop');
+      const mCount = document.getElementById('favCountMobile');
+      if (dCount) dCount.textContent = count;
+      if (mCount) mCount.textContent = count;
+
+      const ribbon = document.getElementById('favoritesRibbon');
+      const ribbonList = document.getElementById('favoritesRibbonList');
+      if (ribbon && ribbonList) {
+        if (count > 0) {
+          ribbon.classList.remove('hidden');
+          ribbonList.innerHTML = state.favorites.map((f, i) => `
+            <button data-fav-idx="${i}" class="fav-ribbon-chip px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/25 border border-amber-500/30 text-amber-200 text-[11px] transition whitespace-nowrap">
+              ⭐ ${f.name} (${f.userElev}m)
+            </button>
+          `).join('');
+          ribbonList.querySelectorAll('.fav-ribbon-chip').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const f = state.favorites[Number(btn.dataset.favIdx)];
+              if (f) selectLocation(f);
+            });
+          });
+        } else {
+          ribbon.classList.add('hidden');
+        }
+      }
+
+      const modalList = document.getElementById('favoritesModalList');
+      const cacheMap = loadOfflineCacheMap();
+      const cacheCount = Object.keys(cacheMap).length;
+      const infoEl = document.getElementById('offlineStorageInfo');
+      if (infoEl) infoEl.textContent = `Bộ nhớ đệm Offline: ${cacheCount}/8 địa điểm đã chụp dữ liệu`;
+
+      if (modalList) {
+        if (!count) {
+          modalList.innerHTML = `<div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 text-xs text-slate-400 text-center">Bạn chưa lưu địa điểm yêu thích nào. Hãy bấm nút <strong>☆ Lưu điểm này</strong> ở đầu trang để lưu tọa độ cùng độ cao đứng săn mây.</div>`;
+        } else {
+          modalList.innerHTML = state.favorites.map((f, idx) => {
+            const c = cacheMap[locCacheKey(f.lat, f.lon)];
+            const cacheTxt = c
+              ? `📦 Đã có Offline (${new Date(c.savedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })})`
+              : '☁️ Chưa tải Offline';
+            return `
+              <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-sm font-bold text-white truncate">${f.name}</div>
+                  <div class="text-[11px] font-mono text-slate-400 mt-0.5">
+                    ${f.lat.toFixed(4)}, ${f.lon.toFixed(4)} • Đứng: ${f.userElev}m • <span class="${c ? 'text-emerald-300' : 'text-slate-500'}">${cacheTxt}</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button data-open-fav="${idx}" class="px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold transition">Mở</button>
+                  <button data-del-fav="${idx}" class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs transition">✕</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          modalList.querySelectorAll('[data-open-fav]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const f = state.favorites[Number(btn.dataset.openFav)];
+              closeModal('favoritesModal');
+              if (f) selectLocation(f);
+            });
+          });
+          modalList.querySelectorAll('[data-del-fav]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              state.favorites.splice(Number(btn.dataset.delFav), 1);
+              persistFavorites();
+              updateFavoriteButtonState();
+            });
+          });
+        }
+      }
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('hidden');
+    }
+
+    function buildDeepLink() {
+      const base = location.href.split('?')[0];
+      const params = new URLSearchParams({
+        lat: state.location.lat.toFixed(4),
+        lon: state.location.lon.toFixed(4),
+        name: state.location.name,
+        elev: String(state.userElev),
+        day: String(state.selectedDayIndex)
+      });
+      return `${base}?${params.toString()}`;
+    }
+
+    function prepareShareModal() {
+      if (!state.bestData) return;
+      const idx = state.selectedDayIndex;
+      const dateStr = state.bestData.daily.time[idx];
+      const hours = getDayEnrichedHours(idx);
+      const { avgStar, avgConf } = computeNightSummaryMetrics(idx);
+      const bestWin = state.weeklyBestEval ? state.weeklyBestEval.winner : null;
+      const nightTxt = document.getElementById('nightHighlightText').textContent;
+      const astroDark = document.getElementById('astroDarknessMain').textContent;
+      const moonTxt = document.getElementById('moonPhaseMain').textContent;
+      const mwTxt = document.getElementById('milkyWayMain').textContent;
+      const metTxt = document.getElementById('meteorShowerMain').textContent;
+
+      const briefing = [
+        `🌌 BẢN TIN ASTROMETEO — ${state.location.name.toUpperCase()}`,
+        `📅 ${getViDay(dateStr)}, ${formatDDMM(dateStr)} | Độ cao đứng: ${state.userElev}m`,
+        `📍 GPS: ${state.location.lat.toFixed(4)}, ${state.location.lon.toFixed(4)}`,
+        `────────────────────────`,
+        `★ Điểm săn sao đêm: ${avgStar}/100 (Đồng thuận 3 mô hình: ${avgConf}%)`,
+        `✨ Nhận định đêm: ${nightTxt}`,
+        `────────────────────────`,
+        `🔭 Đêm thiên văn: ${astroDark}`,
+        `🌙 Mặt Trăng: ${moonTxt}`,
+        `🌌 Milky Way: ${mwTxt}`,
+        `☄️ Mưa sao băng: ${metTxt}`,
+        bestWin ? `🏆 Ngày đẹp nhất tuần: ${getViDay(bestWin.dateStr)} ${formatDDMM(bestWin.dateStr)} (${bestWin.totalScore}/100 • Đạt ${bestWin.passCount}/5 tiêu chí)` : '',
+        `────────────────────────`,
+        `🔗 Xem trực tiếp trên AstroMeteo v3.0`
+      ].filter(Boolean).join('\n');
+
+      document.getElementById('shareBriefingText').value = briefing;
+      document.getElementById('shareDeepLinkInput').value = buildDeepLink();
+      drawSharePosterCanvas(dateStr, avgStar, avgConf, nightTxt, astroDark, moonTxt, mwTxt, hours);
+      openModal('shareModal');
+    }
+
+    function drawSharePosterCanvas(dateStr, avgStar, avgConf, nightTxt, astroDark, moonTxt, mwTxt, hours) {
+      const canvas = document.getElementById('sharePosterCanvas');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width;
+      const H = canvas.height;
+
+      // Background gradient
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, '#040711');
+      bg.addColorStop(0.55, '#0b1530');
+      bg.addColorStop(1, '#071c26');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Decorative stars
+      ctx.fillStyle = 'rgba(224,242,254,0.45)';
+      for (let i = 0; i < 42; i++) {
+        const sx = ((i * 197) % (W - 60)) + 30;
+        const sy = ((i * 89) % 340) + 20;
+        ctx.beginPath();
+        ctx.arc(sx, sy, (i % 3) + 1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Outer border
+      ctx.strokeStyle = 'rgba(34,211,238,0.35)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(24, 24, W - 48, H - 48);
+
+      // Header branding
+      ctx.fillStyle = '#22d3ee';
+      ctx.font = 'bold 26px "Be Vietnam Pro", sans-serif';
+      ctx.fillText('ASTROMETEO v3.0 • BẢN TIN THỰC CHIẾN', 56, 86);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 44px "Be Vietnam Pro", sans-serif';
+      ctx.fillText(state.location.name.slice(0, 30), 56, 152);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '500 22px "JetBrains Mono", monospace';
+      ctx.fillText(`${getViDay(dateStr)} ${formatDDMM(dateStr)}  •  Độ cao ${state.userElev}m  •  ${state.location.lat.toFixed(3)}, ${state.location.lon.toFixed(3)}`, 56, 196);
+
+      // Score cards
+      const drawCard = (x, y, w, h, title, val, color) => {
+        ctx.fillStyle = 'rgba(15,23,42,0.88)';
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, y, w, h);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '600 20px "Be Vietnam Pro", sans-serif';
+        ctx.fillText(title, x + 22, y + 38);
+        ctx.fillStyle = color;
+        ctx.font = '800 42px "JetBrains Mono", monospace';
+        ctx.fillText(val, x + 22, y + 96);
+      };
+
+      const bestDayScore = state.weeklyBestEval ? `${state.weeklyBestEval.results[state.selectedDayIndex]?.totalScore ?? '--'}/100` : '--';
+      drawCard(56, 232, 250, 122, 'ĐIỂM SĂN SAO ĐÊM', `${avgStar}/100`, avgStar >= 75 ? '#34d399' : avgStar >= 50 ? '#fbbf24' : '#fb7185');
+      drawCard(326, 232, 250, 122, 'ĐỒNG THUẬN 3 MÔ HÌNH', `${avgConf}%`, '#22d3ee');
+      drawCard(596, 232, 248, 122, 'ĐIỂM NGÀY ĐẸP', bestDayScore, '#fcd34d');
+
+      // Wrap helper
+      const drawWrappedText = (text, x, y, maxW, lineH, maxLines = 5) => {
+        const words = text.split(' ');
+        let line = '';
+        let row = 0;
+        for (const word of words) {
+          const test = line ? `${line} ${word}` : word;
+          if (ctx.measureText(test).width > maxW && line) {
+            ctx.fillText(line, x, y + row * lineH);
+            line = word;
+            row++;
+            if (row >= maxLines - 1) break;
+          } else {
+            line = test;
+          }
+        }
+        if (line && row < maxLines) ctx.fillText(line, x, y + row * lineH);
+      };
+
+      // Night Highlight Box
+      ctx.fillStyle = 'rgba(30,27,75,0.65)';
+      ctx.fillRect(56, 384, W - 112, 185);
+      ctx.strokeStyle = 'rgba(99,102,241,0.45)';
+      ctx.strokeRect(56, 384, W - 112, 185);
+      ctx.fillStyle = '#67e8f9';
+      ctx.font = '700 20px "Be Vietnam Pro", sans-serif';
+      ctx.fillText('NHẬN ĐỊNH KHUNG ĐÊM (ECMWF • ICON • GFS)', 80, 422);
+      ctx.fillStyle = '#f1f5f9';
+      ctx.font = '500 22px "Be Vietnam Pro", sans-serif';
+      drawWrappedText(nightTxt, 80, 462, W - 160, 32, 4);
+
+      // Astronomy summary block
+      ctx.fillStyle = 'rgba(15,23,42,0.85)';
+      ctx.fillRect(56, 598, W - 112, 210);
+      ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+      ctx.strokeRect(56, 598, W - 112, 210);
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = '700 21px "Be Vietnam Pro", sans-serif';
+      ctx.fillText(`🌌 Đêm thiên văn: ${astroDark}`, 80, 646);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillText(`🌙 Mặt Trăng: ${moonTxt}`, 80, 696);
+      ctx.fillStyle = '#c4b5fd';
+      ctx.fillText(`✨ ${mwTxt.slice(0, 56)}`, 80, 746);
+
+      // Mini Evening Bar Strip (18h-23h)
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '700 19px "Be Vietnam Pro", sans-serif';
+      ctx.fillText('ĐIỂM SĂN SAO TỪNG GIỜ TỐI (18:00 – 23:00)', 56, 855);
+
+      const eve = hours.filter(h => h.hour >= 18 && h.hour <= 23);
+      eve.forEach((h, i) => {
+        const bx = 56 + i * 134;
+        const by = 875;
+        ctx.fillStyle = 'rgba(15,23,42,0.9)';
+        ctx.fillRect(bx, by, 120, 138);
+        ctx.strokeStyle = 'rgba(56,189,248,0.25)';
+        ctx.strokeRect(bx, by, 120, 138);
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '700 20px "JetBrains Mono", monospace';
+        ctx.fillText(h.label, bx + 28, by + 34);
+
+        ctx.fillStyle = h.skyLightState === 'day' ? '#94a3b8' : h.starScore >= 75 ? '#34d399' : h.starScore >= 50 ? '#fbbf24' : '#fb7185';
+        ctx.font = '800 30px "JetBrains Mono", monospace';
+        ctx.fillText(h.skyLightState === 'day' ? 'Ngày' : `${h.starScore}`, bx + (h.skyLightState === 'day' ? 24 : 38), by + 84);
+
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = '500 16px "JetBrains Mono", monospace';
+        ctx.fillText(`☁ ${h.effCloud}%`, bx + 32, by + 118);
+      });
+
+      // Footer
+      ctx.fillStyle = '#64748b';
+      ctx.font = '500 18px "JetBrains Mono", monospace';
+      ctx.fillText('Nguồn: Open-Meteo (ECMWF • ICON • GFS • AQI) + RainViewer + SunCalc', 56, 1068);
+    }
+
+    // =========================================================================
+    // 13. EVENT BINDINGS & APPLICATION BOOTSTRAP
+    // =========================================================================
+    function bindEvents() {
+      // Banner close
+      document.getElementById('closeBannerBtn').addEventListener('click', () => {
+        document.getElementById('appBanner').classList.add('hidden');
+      });
+
+      // Presets
+      document.querySelectorAll('.preset-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const p = PRESETS[btn.dataset.preset];
+          if (p) selectLocation(p);
+        });
+      });
+
+      // Search input & button
+      const searchInput = document.getElementById('searchInput');
+      searchInput.addEventListener('input', () => {
+        clearTimeout(searchDebounce);
+        searchDebounce = setTimeout(() => performSearch(searchInput.value), 350);
+      });
+      searchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') performSearch(searchInput.value);
+      });
+      document.getElementById('searchBtn').addEventListener('click', () => performSearch(searchInput.value));
+      document.getElementById('gpsBtn').addEventListener('click', locateUserGps);
+
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#searchResults') && !e.target.closest('#searchInput') && !e.target.closest('#searchBtn')) {
+          document.getElementById('searchResults').classList.add('hidden');
+        }
+      });
+
+      // Jump to Best Day
+      document.getElementById('jumpToWinnerBtn').addEventListener('click', () => {
+        if (state.weeklyBestEval && state.weeklyBestEval.winner) {
+          state.selectedDayIndex = state.weeklyBestEval.winner.dayIndex;
+          renderAll();
+          showBanner(`Đã chuyển sang ngày đẹp nhất tuần: ${formatDDMM(state.weeklyBestEval.winner.dateStr)}!`, 'success');
+        }
+      });
+
+      // Hourly 1-hour slot filter buttons
+      document.querySelectorAll('.slot-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.hourlySlotFilter = btn.dataset.slotFilter;
+          document.querySelectorAll('.slot-filter-btn').forEach(b => {
+            b.className = 'slot-filter-btn px-2.5 py-1.5 rounded-lg text-slate-300 hover:bg-slate-800 transition';
+          });
+          btn.className = 'slot-filter-btn px-2.5 py-1.5 rounded-lg bg-cyan-500 text-slate-950 transition';
+          if (state.bestData) renderHourlySlots(getDayEnrichedHours(state.selectedDayIndex));
+        });
+      });
+
+      // Weight sliders
+      const syncWeights = () => {
+        state.weights.ecmwf = Number(document.getElementById('wEcmwf').value);
+        state.weights.icon  = Number(document.getElementById('wIcon').value);
+        state.weights.gfs   = Number(document.getElementById('wGfs').value);
+        const sum = Math.max(1, state.weights.ecmwf + state.weights.icon + state.weights.gfs);
+        document.getElementById('wEcmwfVal').textContent = `${Math.round((state.weights.ecmwf / sum) * 100)}%`;
+        document.getElementById('wIconVal').textContent  = `${Math.round((state.weights.icon / sum) * 100)}%`;
+        document.getElementById('wGfsVal').textContent   = `${Math.round((state.weights.gfs / sum) * 100)}%`;
+        saveUserPrefs();
+        renderAll();
+      };
+      ['wEcmwf', 'wIcon', 'wGfs'].forEach(id => {
+        document.getElementById(id).addEventListener('input', syncWeights);
+      });
+      document.getElementById('resetWeightsBtn').addEventListener('click', () => {
+        document.getElementById('wEcmwf').value = 45;
+        document.getElementById('wIcon').value = 30;
+        document.getElementById('wGfs').value = 25;
+        syncWeights();
+      });
+
+      // Chart tabs
+      document.querySelectorAll('.chart-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeChartTab = btn.dataset.tab;
+          document.querySelectorAll('.chart-tab').forEach(b => {
+            b.className = 'chart-tab px-3 py-1.5 rounded-lg text-slate-300 hover:bg-slate-800 transition';
+          });
+          btn.className = 'chart-tab px-3 py-1.5 rounded-lg bg-cyan-500 text-slate-950 transition';
+          if (state.bestData) renderMainChart(getDayEnrichedHours(state.selectedDayIndex));
+        });
+      });
+
+      // Mountain elevation slider & hour selector
+      document.getElementById('userElevSlider').addEventListener('input', (e) => {
+        state.userElev = Number(e.target.value);
+        renderAll();
+      });
+      document.getElementById('crossSectionHour').addEventListener('change', (e) => {
+        state.crossSectionHour = Number(e.target.value);
+        if (state.bestData) renderMountainCrossSection(getDayEnrichedHours(state.selectedDayIndex));
+      });
+
+      // Radar controls
+      document.getElementById('radarToggle').addEventListener('change', (e) => {
+        state.radarVisible = e.target.checked;
+        if (!state.radarVisible) {
+          Object.values(state.radarLayers).forEach(l => {
+            if (state.map && state.map.hasLayer(l)) state.map.removeLayer(l);
+          });
+        } else {
+          showRadarFrame(state.radarCurrentIndex);
+        }
+      });
+      document.getElementById('radarPlayBtn').addEventListener('click', toggleRadarPlayback);
+      document.getElementById('radarScrubber').addEventListener('input', (e) => {
+        showRadarFrame(Number(e.target.value));
+      });
+
+      // Push Alert & Auto Scan
+      document.getElementById('scanNowBtn').addEventListener('click', () => {
+        loadRadarFrames();
+        runNowcastScan(true);
+      });
+      document.getElementById('enableNotifBtn').addEventListener('click', async () => {
+        if (!('Notification' in window)) {
+          showBanner('Trình duyệt không hỗ trợ Web Notification.', 'warn');
+          return;
+        }
+        const perm = await Notification.requestPermission();
+        if (perm === 'granted') {
+          showBanner('Đã bật thông báo đẩy (Push Alert) thành công!', 'success');
+          pushAlert('🔔 Push Alert đã kích hoạt', 'Bạn sẽ nhận cảnh báo ngay khi radar phát hiện ổ mưa áp sát.', 'good', true);
+        } else {
+          showBanner('Bạn chưa cấp quyền thông báo cho trình duyệt.', 'warn');
+        }
+      });
+      document.getElementById('soundToggleBtn').addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        document.getElementById('soundToggleBtn').textContent = state.soundEnabled ? '🔊 Âm: Bật' : '🔇 Âm: Tắt';
+        saveUserPrefs();
+      });
+      document.getElementById('testNotifBtn').addEventListener('click', () => {
+        pushAlert('🧪 Kiểm tra tín hiệu cảnh báo', `Trạm ${state.location.name} hoạt động ổn định!`, 'info', true);
+      });
+      document.getElementById('autoRefreshSelect').addEventListener('change', (e) => {
+        clearInterval(state.autoRefreshTimer);
+        const mins = Number(e.target.value);
+        const st = document.getElementById('scanModeStatus');
+        if (mins > 0) {
+          st.textContent = `Chế độ tự động quét: Mỗi ${mins} phút`;
+          state.autoRefreshTimer = setInterval(() => {
+            fetchAllData(state.location.lat, state.location.lon);
+            loadRadarFrames();
+          }, mins * 60000);
+          showBanner(`Đã bật tự động quét dữ liệu & radar mỗi ${mins} phút.`, 'success');
+        } else {
+          st.textContent = 'Chế độ tự động quét: Đã tắt';
+        }
+      });
+
+      // Favorites, Share & PWA Modals
+      document.getElementById('toggleFavoriteBtn').addEventListener('click', toggleCurrentFavorite);
+      document.getElementById('openFavsBtn').addEventListener('click', () => { renderFavoritesUI(); openModal('favoritesModal'); });
+      document.getElementById('openFavsBtnMobile').addEventListener('click', () => { renderFavoritesUI(); openModal('favoritesModal'); });
+      document.getElementById('openPwaBtn').addEventListener('click', () => openModal('pwaModal'));
+      document.getElementById('openPwaBtnMobile').addEventListener('click', () => openModal('pwaModal'));
+      document.getElementById('openShareBtn').addEventListener('click', prepareShareModal);
+      document.getElementById('mobShareNavBtn').addEventListener('click', prepareShareModal);
+
+      document.querySelectorAll('[data-close-modal]').forEach(btn => {
+        btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+      });
+      ['shareModal', 'favoritesModal', 'pwaModal'].forEach(id => {
+        const el = document.getElementById(id);
+        el.addEventListener('click', (e) => {
+          if (e.target === el) closeModal(id);
+        });
+      });
+
+      // Share actions
+      document.getElementById('copyBriefingBtn').addEventListener('click', () => {
+        copyTextToClipboard(document.getElementById('shareBriefingText').value, 'Đã sao chép bản tin thực chiến!');
+      });
+      document.getElementById('copyLinkBtn').addEventListener('click', () => {
+        copyTextToClipboard(document.getElementById('shareDeepLinkInput').value, 'Đã sao chép Deep Link tọa độ!');
+      });
+      document.getElementById('nativeShareBtn').addEventListener('click', async () => {
+        const text = document.getElementById('shareBriefingText').value;
+        const url = document.getElementById('shareDeepLinkInput').value;
+        if (navigator.share) {
+          try { await navigator.share({ title: `AstroMeteo — ${state.location.name}`, text, url }); } catch (_) {}
+        } else {
+          copyTextToClipboard(`${text}\n${url}`, 'Thiết bị không hỗ trợ chia sẻ nhanh — đã tự động copy bản tin!');
+        }
+      });
+      document.getElementById('downloadPosterBtn').addEventListener('click', () => {
+        const canvas = document.getElementById('sharePosterCanvas');
+        const link = document.createElement('a');
+        const safeName = state.location.name.replace(/[^a-zA-Z0-9\u00C0-\u024F\u1E00-\u1EFF]+/g, '_');
+        link.download = `AstroMeteo_${safeName}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showBanner('Đã tải xuống ảnh thẻ bản tin PNG!', 'success');
+      });
+
+      // Clear offline cache
+      document.getElementById('clearCacheBtn').addEventListener('click', () => {
+        localStorage.removeItem(STORAGE_KEYS.CACHE);
+        renderFavoritesUI();
+        showBanner('Đã xóa toàn bộ bộ nhớ đệm Offline.', 'info');
+      });
+
+      // PWA Install & Export Packager
+      document.getElementById('triggerPwaInstallBtn').addEventListener('click', async () => {
+        if (!state.deferredPrompt) return;
+        state.deferredPrompt.prompt();
+        await state.deferredPrompt.userChoice;
+        state.deferredPrompt = null;
+      });
+      document.getElementById('dlManifestBtn').addEventListener('click', () => {
+        const manifestJson = JSON.stringify({
+          name: 'AstroMeteo — Dự Báo Đa Mô Hình & Thiên Văn',
+          short_name: 'AstroMeteo',
+          start_url: './index.html',
+          display: 'standalone',
+          background_color: '#070b14',
+          theme_color: '#0b1120',
+          description: 'Trạm dự báo thời tiết đa mô hình ECMWF, ICON, GFS, AQI & Thiên văn thực chiến.'
+        }, null, 2);
+        downloadTextFile('manifest.json', manifestJson, 'application/json');
+        showBanner('Đã tải xuống manifest.json!', 'success');
+      });
+      document.getElementById('dlSwBtn').addEventListener('click', () => {
+        const swCode = `const CACHE_NAME = 'astrometeo-v3-shell';
+const ASSETS = ['./', './index.html', './manifest.json'];
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS)));
+  self.skipWaiting();
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))));
+  self.clients.claim();
+});
+self.addEventListener('fetch', e => {
+  e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+});`;
+        downloadTextFile('sw.js', swCode, 'application/javascript');
+        showBanner('Đã tải xuống sw.js (Service Worker)!', 'success');
+      });
+
+      // Mobile smooth navigation
+      document.querySelectorAll('.mob-nav-btn[data-scroll]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = document.getElementById(btn.dataset.scroll);
+          if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      });
+    }
+
+    function initApp() {
+      setupPwaManifestAndEvents();
+      loadFavorites();
+      renderFavoritesUI();
+      populateCrossSectionHours();
+      bindEvents();
+      initMap();
+
+      const savedLoc = loadUserPrefs();
+      const params = new URLSearchParams(location.search);
+      const qLat = parseFloat(params.get('lat'));
+      const qLon = parseFloat(params.get('lon'));
+      const qName = params.get('name');
+      const qElev = parseInt(params.get('elev'), 10);
+      const qDay = parseInt(params.get('day'), 10);
+
+      if (isValidNum(qLat) && isValidNum(qLon)) {
+        if (isValidNum(qElev)) state.pendingElevOverride = qElev;
+        if (isValidNum(qDay)) state.selectedDayIndex = clamp(qDay, 0, 6);
+        selectLocation({ name: qName || `Tọa độ (${qLat}, ${qLon})`, lat: qLat, lon: qLon }, true);
+      } else if (savedLoc && isValidNum(savedLoc.lat) && isValidNum(savedLoc.lon)) {
+        selectLocation(savedLoc);
+      } else {
+        selectLocation(PRESETS.taxua);
+      }
+    }
+
+    window.addEventListener('load', initApp);
+  </script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "name": "AstroMeteo — Dự Báo Đa Mô Hình & Thiên Văn",
+  "short_name": "AstroMeteo",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#070b14",
+  "theme_color": "#0b1120",
+  "description": "Trạm dự báo thời tiết đa mô hình ECMWF, ICON, GFS, AQI & Thiên văn thực chiến."
+}
